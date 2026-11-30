@@ -201,9 +201,23 @@ export default function DebtLentCard({ record, onClick }: DebtLentCardProps) {
         </div>
 
         {record.description && record.description !== record.linkedTransactionDescription && (
-          <div className="mt-2 flex items-start gap-1.5 text-[11px] text-slate-600 bg-indigo-50/50 border border-indigo-100/80 px-2.5 py-1.5 rounded-xl">
-            <FileText className="w-3 h-3 text-indigo-500 shrink-0 mt-0.5" />
-            <span className="line-clamp-2 leading-snug">{record.description}</span>
+          <div
+            className={cn(
+              "mt-2.5 flex items-start gap-2 text-[11px] px-2.5 py-2 rounded-xl border border-l-[3px] shadow-2xs",
+              isLent
+                ? "bg-emerald-50/80 border-emerald-200/90 border-l-emerald-500 text-slate-900"
+                : "bg-indigo-50/90 border-indigo-200/90 border-l-[#6C3BFF] text-slate-900"
+            )}
+          >
+            <FileText
+              className={cn(
+                "w-3.5 h-3.5 shrink-0 mt-0.5",
+                isLent ? "text-emerald-600" : "text-[#6C3BFF]"
+              )}
+            />
+            <span className="font-bold line-clamp-2 leading-snug tracking-tight">
+              {record.description}
+            </span>
           </div>
         )}
       </div>
