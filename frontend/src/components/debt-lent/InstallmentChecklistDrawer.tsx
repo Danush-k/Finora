@@ -28,6 +28,8 @@ import {
   Building2,
   CheckCircle,
   ExternalLink,
+  Pencil,
+  FileText,
 } from "lucide-react";
 
 interface InstallmentChecklistDrawerProps {
@@ -83,6 +85,16 @@ export default function InstallmentChecklistDrawer({
 
   const [busy, setBusy] = useState(false);
 
+  // Editable notes state (works even after record creation)
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+
+  useEffect(() => {
+    setEditingNote(false);
+    setNoteDraft(record?.description || "");
+  }, [record?.id, record?.description]);
+
   // Fetch candidates whenever txnSearch changes in the mapping modal
   useEffect(() => {
     if (mappingSession) {
@@ -109,6 +121,38 @@ export default function InstallmentChecklistDrawer({
   const repaid = record.totalRepaidAmount || 0;
   const remaining = record.remainingAmount !== undefined ? record.remainingAmount : totalExpected - repaid;
   const pct = totalExpected > 0 ? Math.min(100, Math.round((repaid / totalExpected) * 100)) : 0;
+
+  const handleSaveNote = async () => {
+    try {
+      setSavingNote(true);
+      const trimmed = noteDraft.trim();
+      const updated = await api.updateDebtLentRecord(record.id, {
+        type: record.type,
+        counterpartyName: record.counterpartyName,
+        counterpartyPhone: record.counterpartyPhone,
+        principalAmount: record.principalAmount,
+        description: trimmed || undefined,
+        startDate: record.startDate,
+        dueDate: record.dueDate,
+        linkedTransactionId: record.linkedTransactionId,
+        linkedTransactionDescription: record.linkedTransactionDescription,
+        linkedTransactionAmount: record.linkedTransactionAmount,
+        amountDifferenceReason: record.amountDifferenceReason,
+        linkedTransactionIds: record.linkedTransactionIds,
+        hasInterest: record.hasInterest,
+        interestRate: record.interestRate,
+        interestPeriodType: record.interestPeriodType,
+        tenureMonths: record.tenureMonths,
+        installments: record.installments,
+      });
+      onRecordUpdated(updated);
+      setEditingNote(false);
+    } catch (e) {
+      console.error("Failed to save note", e);
+    } finally {
+      setSavingNote(false);
+    }
+  };
 
   // Toggle checklist checkbox
   const handleToggle = async (inst: RepaymentInstallment) => {
@@ -459,6 +503,70 @@ export default function InstallmentChecklistDrawer({
                     )}
                   </div>
                 )}
+
+                {/* Editable Notes Card (available anytime after creation) */}
+                <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 text-xs space-y-2 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                      <FileText className="w-3 h-3 text-indigo-500" />
+                      <span>Notes</span>
+                    </span>
+                    {!editingNote && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNoteDraft(record.description || "");
+                          setEditingNote(true);
+                        }}
+                        className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>{record.description ? "Edit" : "Add Note"}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {editingNote ? (
+                    <div className="space-y-2">
+                      <textarea
+                        rows={3}
+                        value={noteDraft}
+                        onChange={(e) => setNoteDraft(e.target.value)}
+                        placeholder="Add a note or reminder for this record..."
+                        className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-indigo-500 resize-none"
+                      />
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingNote(false);
+                            setNoteDraft(record.description || "");
+                          }}
+                          disabled={savingNote}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveNote}
+                          disabled={savingNote}
+                          className="btn-primary px-3 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {savingNote ? "Saving..." : "Save Note"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : record.description ? (
+                    <p className="text-[11px] text-slate-700 whitespace-pre-wrap leading-relaxed">
+                      {record.description}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-400 italic">
+                      No notes added yet. Click &ldquo;Add Note&rdquo; to add context.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
 
