@@ -269,7 +269,7 @@ export default function InstallmentChecklistDrawer({
   if (!record || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[9999] bg-indigo-950/15 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
       <div
         className="bg-white rounded-3xl shadow-2xl border border-slate-200/90 w-full max-w-4xl lg:max-w-5xl max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -635,7 +635,7 @@ export default function InstallmentChecklistDrawer({
 
         {/* SMART REPAYMENT & TRANSACTION MAPPING MODAL OVERLAY */}
         {mappingSession && (
-          <div className="absolute inset-0 z-50 bg-slate-900/50 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="absolute inset-0 z-50 bg-white/60 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg p-5 space-y-4 animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
               {/* Modal Header */}
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
