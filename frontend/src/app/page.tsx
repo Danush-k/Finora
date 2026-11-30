@@ -366,9 +366,9 @@ export default function DashboardPage() {
       {/* ========================================================= */}
       {/* 3. CHART & CATEGORY BREAKDOWN GRID                        */}
       {/* ========================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
-        {/* Chart Column (2 Cols) */}
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 items-start">
+        {/* Left Column (2 Cols): Chart + Quick Access Feature Cards */}
+        <div className="lg:col-span-2 space-y-5 sm:space-y-6">
           {monthlyChart ? (
             <ExpenseChart
               data={monthlyChart.points || []}
@@ -383,6 +383,57 @@ export default function DashboardPage() {
           ) : (
             <ChartSkeleton />
           )}
+
+          {/* Quick Access Feature Cards (Calendar & Debt/Lent) tucked neatly under Chart */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Calendar Card */}
+            <div className="p-4 sm:p-5 rounded-3xl liquid-glass border border-slate-200/80 flex flex-col justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100">
+                  <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">Cashflow Calendar</h4>
+                  <p className="text-xs text-slate-500">
+                    Daily distribution & multi-day overview
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/calendar"
+                  className="btn-secondary h-8 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Open Calendar</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#5228E0]" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Debt & Lent Card */}
+            <div className="p-4 sm:p-5 rounded-3xl liquid-glass border border-slate-200/80 flex flex-col justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100">
+                  <HandCoins className="w-4 h-4 sm:w-5 sm:h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">Debt & Lent Tracker</h4>
+                  <p className="text-xs text-slate-500">
+                    Lent balances, debts & installment schedules
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href="/debt-lent"
+                className="btn-secondary self-start h-8 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Open Debt & Lent</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#5228E0]" />
+              </Link>
+            </div>
+          </div>
         </div>
 
         {/* ========================================================= */}
@@ -411,57 +462,6 @@ export default function DashboardPage() {
         ) : (
           <CategoryBreakdownSkeleton />
         )}
-      </div>
-
-      {/* Quick Access Feature Cards (Calendar & Debt/Lent) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Calendar Card */}
-        <div className="p-4 sm:p-5 rounded-3xl liquid-glass border border-slate-200/80 flex flex-col justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100">
-              <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-900">Cashflow Calendar</h4>
-              <p className="text-xs text-slate-500">
-                Daily distribution & multi-day overview
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href="/calendar"
-              className="btn-secondary h-8 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>Open Calendar</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#5228E0]" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Debt & Lent Card */}
-        <div className="p-4 sm:p-5 rounded-3xl liquid-glass border border-slate-200/80 flex flex-col justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100">
-              <HandCoins className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-900">Debt & Lent Tracker</h4>
-              <p className="text-xs text-slate-500">
-                Lent balances, debts & installment schedules
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/debt-lent"
-            className="btn-secondary self-start h-8 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>Open Debt & Lent</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#5228E0]" />
-          </Link>
-        </div>
       </div>
 
       {/* Recent Activity List with Section Anchor & Category Filtering */}
