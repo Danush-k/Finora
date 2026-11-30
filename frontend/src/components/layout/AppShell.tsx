@@ -26,13 +26,21 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
       const isOverview = pathname === "/" || pathname === "";
       const shouldBePurple = isMobile && isOverview;
 
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) {
-        meta.setAttribute("content", shouldBePurple ? "#230348" : "#F5F6FF");
+      const metas = document.querySelectorAll('meta[name="theme-color"]');
+      const targetColor = shouldBePurple ? "#230348" : "#F5F6FF";
+      if (metas.length > 0) {
+        metas.forEach((meta) => {
+          meta.setAttribute("content", targetColor);
+        });
+      } else {
+        const meta = document.createElement("meta");
+        meta.name = "theme-color";
+        meta.content = targetColor;
+        document.head.appendChild(meta);
       }
       if (typeof document !== "undefined") {
-        document.documentElement.style.backgroundColor = shouldBePurple ? "#230348" : "#F5F6FF";
-        document.body.style.backgroundColor = shouldBePurple ? "#230348" : "#F5F6FF";
+        document.documentElement.style.backgroundColor = targetColor;
+        document.body.style.backgroundColor = targetColor;
       }
     };
     updateThemeForScreen();

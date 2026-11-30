@@ -3,10 +3,7 @@ import "./globals.css";
 import AppShell from "@/components/layout/AppShell";
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(min-width: 768px)", color: "#F5F6FF" },
-    { media: "(max-width: 767px)", color: "#230348" },
-  ],
+  themeColor: "#F5F6FF",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
