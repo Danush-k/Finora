@@ -776,56 +776,64 @@ export default function InstallmentChecklistDrawer({
 
               {/* AUTO-DETECTION & REMAINING CALCULATION BANNER */}
               {selectedTxn ? (
-                <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-emerald-400" />
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 border border-indigo-100 shadow-2xs space-y-3 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between text-xs pb-2.5 border-b border-indigo-100/80">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0">
+                        <CreditCard className="w-4 h-4" />
+                      </div>
                       <div>
-                        <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                           Detected Transaction
                         </span>
-                        <strong className="text-slate-100">
+                        <strong className="text-slate-900 font-bold">
                           {selectedTxn.bank || "Bank"} •••• {selectedTxn.accountNumber?.slice(-4) || ""}
                         </strong>
                       </div>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                         Detected Amount
                       </span>
-                      <strong className="text-emerald-400 text-sm tabular-nums">
+                      <strong className="text-emerald-600 text-sm font-extrabold tabular-nums">
                         {formatCurrency(selectedTxn.amount)}
                       </strong>
                     </div>
                   </div>
 
                   {/* Remaining Breakdown Calculation */}
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs py-1">
-                    <div className="p-2 rounded-xl bg-slate-800/80">
-                      <span className="text-[10px] text-slate-400 block">Milestone Target</span>
-                      <span className="font-extrabold text-slate-200 tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs py-0.5">
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+                      <span className="text-[10px] font-medium text-slate-400 block">Milestone Target</span>
+                      <span className="font-extrabold text-slate-900 tabular-nums">
                         {formatCurrency(activeTargetNum)}
                       </span>
                     </div>
 
-                    <div className="p-2 rounded-xl bg-slate-800/80">
-                      <span className="text-[10px] text-slate-400 block">Applied Payment</span>
-                      <span className="font-extrabold text-emerald-400 tabular-nums">
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+                      <span className="text-[10px] font-medium text-slate-400 block">Applied Payment</span>
+                      <span className="font-extrabold text-emerald-600 tabular-nums">
                         -{formatCurrency(activeAppliedNum)}
                       </span>
                     </div>
 
                     <div
-                      className={`p-2 rounded-xl ${
+                      className={`p-2.5 rounded-xl border shadow-2xs ${
                         activeRemainingNum === 0
-                          ? "bg-emerald-950/60 border border-emerald-500/40"
-                          : "bg-amber-950/60 border border-amber-500/40"
+                          ? "bg-emerald-50 border-emerald-200"
+                          : "bg-amber-50 border-amber-200"
                       }`}
                     >
-                      <span className="text-[10px] text-slate-300 block">Remaining to Repay</span>
+                      <span
+                        className={`text-[10px] font-medium block ${
+                          activeRemainingNum === 0 ? "text-emerald-700" : "text-amber-700"
+                        }`}
+                      >
+                        Remaining to Repay
+                      </span>
                       <span
                         className={`font-extrabold tabular-nums ${
-                          activeRemainingNum === 0 ? "text-emerald-300" : "text-amber-300"
+                          activeRemainingNum === 0 ? "text-emerald-700" : "text-amber-700"
                         }`}
                       >
                         {formatCurrency(activeRemainingNum)}
@@ -835,8 +843,8 @@ export default function InstallmentChecklistDrawer({
 
                   {/* Feedback / Status guidance */}
                   {activeAppliedNum >= activeTargetNum ? (
-                    <div className="p-2 rounded-xl bg-emerald-950/50 border border-emerald-800/60 text-[11px] text-emerald-300 flex items-center gap-2">
-                      <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-center gap-2">
+                      <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                       <span>
                         ✓ This payment fully clears this milestone! Remaining balance: <strong>₹0.00</strong>
                         {activeSurplusNum > 0 && ` (Surplus of +${formatCurrency(activeSurplusNum)} reduces total balance)`}
@@ -844,15 +852,15 @@ export default function InstallmentChecklistDrawer({
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <div className="p-2 rounded-xl bg-amber-950/50 border border-amber-800/60 text-[11px] text-amber-300 flex items-center gap-2">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-center gap-2">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                         <span>
                           Partial Payment detected! <strong>{formatCurrency(activeRemainingNum)}</strong> remains to be repaid.
                         </span>
                       </div>
 
                       {/* Auto-create remaining installment option */}
-                      <div className="p-3 rounded-xl bg-slate-800/90 border border-slate-700/80 space-y-2 text-xs">
+                      <div className="p-3 rounded-xl bg-white border border-slate-200/90 space-y-2 text-xs">
                         <label className="flex items-center gap-2 cursor-pointer">
                           <input
                             type="checkbox"
@@ -860,19 +868,19 @@ export default function InstallmentChecklistDrawer({
                             onChange={(e) => setAutoCreateRemainingStep(e.target.checked)}
                             className="rounded text-indigo-600 focus:ring-indigo-500"
                           />
-                          <span className="font-semibold text-slate-200">
+                          <span className="font-semibold text-slate-700">
                             Auto-create next checklist step for remaining {formatCurrency(activeRemainingNum)}
                           </span>
                         </label>
 
                         {autoCreateRemainingStep && (
                           <div className="flex items-center gap-2 pt-1">
-                            <span className="text-[11px] text-slate-400">Target due date:</span>
+                            <span className="text-[11px] text-slate-500">Target due date:</span>
                             <input
                               type="date"
                               value={remainingDueDate}
                               onChange={(e) => setRemainingDueDate(e.target.value)}
-                              className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                              className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
                             />
                           </div>
                         )}
