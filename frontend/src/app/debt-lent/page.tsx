@@ -10,6 +10,8 @@ import {
   DebtLentType,
 } from "@/types";
 import DebtLentCard from "@/components/debt-lent/DebtLentCard";
+import CounterpartyGroupCard from "@/components/debt-lent/CounterpartyGroupCard";
+import CounterpartyGroupModal from "@/components/debt-lent/CounterpartyGroupModal";
 import DebtLentModal from "@/components/debt-lent/DebtLentModal";
 import InstallmentChecklistDrawer from "@/components/debt-lent/InstallmentChecklistDrawer";
 import { formatCurrency, cn } from "@/lib/utils";
@@ -30,6 +32,8 @@ import {
   Users,
   ShieldCheck,
   RotateCcw,
+  Layers,
+  LayoutGrid,
 } from "lucide-react";
 import { useToast } from "@/lib/toast-context";
 
@@ -76,10 +80,32 @@ export default function DebtLentPage() {
     return names.filter((n) => n.toLowerCase().includes(q)).slice(0, 5);
   }, [search, recordsCache, activeTab]);
 
-  // Modals
+  // Modals & Grouping
+  const [viewMode, setViewMode] = useState<"grouped" | "flat">("grouped");
+  const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<DebtLentRecord | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<DebtLentRecord | null>(null);
+
+  const groupedByCounterparty = useMemo(() => {
+    const map = new Map<string, { key: string; counterpartyName: string; records: DebtLentRecord[] }>();
+    for (const r of activeRecords) {
+      const displayName = (r.counterpartyName || "Unknown").trim();
+      const key = displayName.toLowerCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.records.push(r);
+      } else {
+        map.set(key, { key, counterpartyName: displayName, records: [r] });
+      }
+    }
+    return Array.from(map.values());
+  }, [activeRecords]);
+
+  const activeGroup = useMemo(() => {
+    if (!selectedGroupKey) return null;
+    return groupedByCounterparty.find((g) => g.key === selectedGroupKey) || null;
+  }, [selectedGroupKey, groupedByCounterparty]);
 
   // Concurrently refresh both Lent and Debt datasets so switching between them is 100% instant
   const refreshData = useCallback(async () => {
@@ -554,9 +580,42 @@ export default function DebtLentPage() {
             )}
           </div>
 
-          <span className="text-[10px] sm:text-[11px] text-slate-400 shrink-0 self-end xs:self-center">
-            {activeRecords.length} {isLentTab ? "lent record(s)" : "debt record(s)"}
-          </span>
+          <div className="flex items-center gap-2.5 shrink-0 self-end xs:self-center">
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/70 text-[10px] font-bold">
+              <button
+                type="button"
+                onClick={() => setViewMode("grouped")}
+                className={cn(
+                  "px-2 py-1 rounded-lg flex items-center gap-1 transition-all cursor-pointer",
+                  viewMode === "grouped"
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800"
+                )}
+              >
+                <Layers className="w-3 h-3 text-[#6C3BFF]" />
+                <span>Grouped</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("flat")}
+                className={cn(
+                  "px-2 py-1 rounded-lg flex items-center gap-1 transition-all cursor-pointer",
+                  viewMode === "flat"
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800"
+                )}
+              >
+                <LayoutGrid className="w-3 h-3 text-slate-500" />
+                <span>All</span>
+              </button>
+            </div>
+
+            <span className="text-[10px] sm:text-[11px] text-slate-400">
+              {viewMode === "grouped"
+                ? `${groupedByCounterparty.length} ${groupedByCounterparty.length === 1 ? "person" : "people"} (${activeRecords.length})`
+                : `${activeRecords.length} ${isLentTab ? "lent record(s)" : "debt record(s)"}`}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -621,15 +680,59 @@ export default function DebtLentPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {activeRecords.map((record) => (
-            <DebtLentCard
-              key={record.id}
-              record={record}
-              onClick={() => setSelectedRecord(record)}
-            />
-          ))}
+          {viewMode === "grouped"
+            ? groupedByCounterparty.map((group) => (
+                <motion.div
+                  key={group.key}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  {group.records.length > 1 ? (
+                    <CounterpartyGroupCard
+                      counterpartyName={group.counterpartyName}
+                      records={group.records}
+                      onClick={() => setSelectedGroupKey(group.key)}
+                    />
+                  ) : (
+                    <DebtLentCard
+                      record={group.records[0]}
+                      onClick={() => setSelectedRecord(group.records[0])}
+                    />
+                  )}
+                </motion.div>
+              ))
+            : activeRecords.map((record) => (
+                <motion.div
+                  key={record.id}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <DebtLentCard
+                    record={record}
+                    onClick={() => setSelectedRecord(record)}
+                  />
+                </motion.div>
+              ))}
         </div>
       )}
+
+      {/* Grouped Counterparty Detail Modal */}
+      <CounterpartyGroupModal
+        isOpen={Boolean(activeGroup)}
+        counterpartyName={activeGroup?.counterpartyName || ""}
+        records={activeGroup?.records || []}
+        onClose={() => setSelectedGroupKey(null)}
+        onSelectRecord={(rec) => setSelectedRecord(rec)}
+        onAddNewForCounterparty={() => {
+          setSelectedGroupKey(null);
+          setEditingRecord(null);
+          setModalOpen(true);
+        }}
+      />
 
       {/* Add / Edit Modal */}
       <DebtLentModal
