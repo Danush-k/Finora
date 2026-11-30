@@ -26,18 +26,14 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
       const isOverview = pathname === "/" || pathname === "";
       const shouldBePurple = isMobile && isOverview;
 
-      const metas = document.querySelectorAll('meta[name="theme-color"]');
       const targetColor = shouldBePurple ? "#230348" : "#F5F6FF";
-      if (metas.length > 0) {
-        metas.forEach((meta) => {
-          meta.setAttribute("content", targetColor);
-        });
-      } else {
-        const meta = document.createElement("meta");
-        meta.name = "theme-color";
-        meta.content = targetColor;
-        document.head.appendChild(meta);
-      }
+      // Remove and re-append meta[name="theme-color"] so iOS Safari/PWA immediately repaints on SPA route changes
+      document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+      const meta = document.createElement("meta");
+      meta.name = "theme-color";
+      meta.content = targetColor;
+      document.head.appendChild(meta);
+
       if (typeof document !== "undefined") {
         document.documentElement.style.backgroundColor = targetColor;
         document.body.style.backgroundColor = targetColor;
