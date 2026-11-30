@@ -10,6 +10,7 @@ import {
   Percent,
   ChevronRight,
   Link2,
+  FileText,
 } from "lucide-react";
 
 interface DebtLentCardProps {
@@ -198,6 +199,13 @@ export default function DebtLentCard({ record, onClick }: DebtLentCardProps) {
             </span>
           )}
         </div>
+
+        {record.description && record.description !== record.linkedTransactionDescription && (
+          <div className="mt-2 flex items-start gap-1.5 text-[11px] text-slate-600 bg-indigo-50/50 border border-indigo-100/80 px-2.5 py-1.5 rounded-xl">
+            <FileText className="w-3 h-3 text-indigo-500 shrink-0 mt-0.5" />
+            <span className="line-clamp-2 leading-snug">{record.description}</span>
+          </div>
+        )}
       </div>
 
       {/* 4. Progress Bar & Checklist Summary */}
