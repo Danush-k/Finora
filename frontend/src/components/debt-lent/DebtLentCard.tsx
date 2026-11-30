@@ -203,10 +203,10 @@ export default function DebtLentCard({ record, onClick }: DebtLentCardProps) {
         {record.description && record.description !== record.linkedTransactionDescription && (
           <div
             className={cn(
-              "mt-2.5 flex items-start gap-2 text-[11px] px-2.5 py-2 rounded-xl border border-l-[3px] shadow-2xs",
+              "mt-2.5 flex items-start gap-2 text-[11px] px-2.5 py-2 rounded-xl border shadow-2xs",
               isLent
-                ? "bg-emerald-50/80 border-emerald-200/90 border-l-emerald-500 text-slate-900"
-                : "bg-indigo-50/90 border-indigo-200/90 border-l-[#6C3BFF] text-slate-900"
+                ? "bg-emerald-50/80 border-emerald-200/90 text-slate-900"
+                : "bg-indigo-50/90 border-indigo-200/90 text-slate-900"
             )}
           >
             <FileText
