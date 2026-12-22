@@ -17,6 +17,7 @@ import InstallmentChecklistDrawer from "@/components/debt-lent/InstallmentCheckl
 import { formatCurrency, cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { DebtLentSkeleton } from "@/components/common/LoadingSkeletons";
+import { ROUTE_CHANGED_EVENT } from "@/lib/route-state";
 import {
   PlusCircle,
   Coins,
@@ -186,29 +187,41 @@ export default function DebtLentPage() {
     refreshData();
   }, []);
 
-  // Support direct deep link: /debt-lent?tab=<type>&recordId=<id>
+  // Support direct deep link: /debt-lent?tab=<type>&recordId=<id> (including zero-reload SPA transitions)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const targetId = params.get("recordId");
-    const targetTab = params.get("tab") as "LENT" | "DEBT" | null;
 
-    if (targetTab && (targetTab === "LENT" || targetTab === "DEBT")) {
-      setActiveTab(targetTab);
-    }
+    const handleDeepLink = () => {
+      const params = new URLSearchParams(window.location.search);
+      const targetId = params.get("recordId");
+      const targetTab = params.get("tab") as "LENT" | "DEBT" | null;
 
-    if (!targetId) return;
+      if (targetTab && (targetTab === "LENT" || targetTab === "DEBT")) {
+        setActiveTab(targetTab);
+      }
 
-    api.getDebtLentById(targetId)
-      .then((rec) => {
-        if (rec) {
-          setActiveTab(rec.type);
-          setSelectedRecord(rec);
-        }
-      })
-      .catch((e) => {
-        console.error("Could not fetch recordId from URL", e);
-      });
+      if (!targetId) return;
+
+      api
+        .getDebtLentById(targetId)
+        .then((rec) => {
+          if (rec) {
+            setActiveTab(rec.type);
+            setSelectedRecord(rec);
+          }
+        })
+        .catch((e) => {
+          console.error("Could not fetch recordId from URL", e);
+        });
+    };
+
+    handleDeepLink();
+    window.addEventListener("popstate", handleDeepLink);
+    window.addEventListener(ROUTE_CHANGED_EVENT, handleDeepLink);
+    return () => {
+      window.removeEventListener("popstate", handleDeepLink);
+      window.removeEventListener(ROUTE_CHANGED_EVENT, handleDeepLink);
+    };
   }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {

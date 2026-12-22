@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Header from "./Header";
 import NavigationDock from "./NavigationDock";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
@@ -20,6 +21,28 @@ import {
 } from "@/components/common/LoadingSkeletons";
 import { cn } from "@/lib/utils";
 import { navigateTo, normalizeStaticHref } from "@/lib/navigate";
+import { CoreTabId, useFinoraRoute } from "@/lib/route-state";
+
+const OverviewTab = dynamic(() => import("@/app/page"), {
+  ssr: false,
+  loading: () => <DashboardSkeleton />,
+});
+const CalendarTab = dynamic(() => import("@/app/calendar/page"), {
+  ssr: false,
+  loading: () => <CalendarSkeleton />,
+});
+const TransactionsTab = dynamic(() => import("@/app/transactions/page"), {
+  ssr: false,
+  loading: () => <TransactionsSkeleton />,
+});
+const DebtLentTab = dynamic(() => import("@/app/debt-lent/page"), {
+  ssr: false,
+  loading: () => <DebtLentSkeleton />,
+});
+const SettingsTab = dynamic(() => import("@/app/settings/page"), {
+  ssr: false,
+  loading: () => <SettingsSkeleton />,
+});
 
 function renderRouteSkeleton(routeId: string) {
   switch (routeId) {
@@ -36,17 +59,34 @@ function renderRouteSkeleton(routeId: string) {
   }
 }
 
+function renderCoreTab(tab: CoreTabId) {
+  switch (tab) {
+    case "overview":
+      return <OverviewTab />;
+    case "calendar":
+      return <CalendarTab />;
+    case "transactions":
+      return <TransactionsTab />;
+    case "debt-lent":
+      return <DebtLentTab />;
+    case "settings":
+      return <SettingsTab />;
+  }
+}
+
 function AuthenticatedApp({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const nextPathname = usePathname();
+  const route = useFinoraRoute(nextPathname);
+  const shouldReduceMotion = useReducedMotion();
   const { isAuthenticated, isLocked, isLoading } = useAuth();
   const [navTargetId, setNavTargetId] = useState<string | null>(null);
 
-  // Reset skeleton when route finishes mounting
+  // Clear any sub-route skeleton state when route updates
   useEffect(() => {
     setNavTargetId(null);
-  }, [pathname]);
+  }, [route.fullPath, nextPathname]);
 
-  // Listen for smooth page transition trigger from NavigationDock / links
+  // Listen for non-core sub-route navigation skeleton trigger
   useEffect(() => {
     const onNavigating = (e: Event) => {
       const detail = (e as CustomEvent<{ id?: string }>).detail;
@@ -56,9 +96,29 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("finora-navigating", onNavigating);
   }, []);
 
-  // Global interceptor for all internal <Link>/<a> clicks so static-export
-  // navigation (e.g. "Back to Dashboard", category cards, view-all links)
-  // never gets stuck waiting for a manual browser reload.
+  // Preload all 5 tab JS chunks while idle so every mobile/desktop switch is instant
+  useEffect(() => {
+    if (!isAuthenticated || isLocked) return;
+    const warm = () => {
+      void import("@/app/page");
+      void import("@/app/calendar/page");
+      void import("@/app/transactions/page");
+      void import("@/app/debt-lent/page");
+      void import("@/app/settings/page");
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof ric === "function") {
+      const id = ric(warm, { timeout: 1500 });
+      return () => {
+        const cancel = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+        cancel?.(id);
+      };
+    }
+    const timer = window.setTimeout(warm, 500);
+    return () => window.clearTimeout(timer);
+  }, [isAuthenticated, isLocked]);
+
+  // Global interceptor for all internal <Link>/<a> clicks
   useEffect(() => {
     const handleDocumentClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0) return;
@@ -72,7 +132,13 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
       if (targetAttr && targetAttr !== "_self") return;
 
       const rawHref = anchor.getAttribute("href");
-      if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("mailto:") || rawHref.startsWith("tel:") || rawHref.startsWith("javascript:")) {
+      if (
+        !rawHref ||
+        rawHref.startsWith("#") ||
+        rawHref.startsWith("mailto:") ||
+        rawHref.startsWith("tel:") ||
+        rawHref.startsWith("javascript:")
+      ) {
         return;
       }
 
@@ -90,22 +156,24 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
       if (currentFull === nextFull) {
         if (url.hash) return;
         e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
 
       e.preventDefault();
-      navigateTo(url.pathname + url.search + url.hash, { delayMs: 90 });
+      navigateTo(url.pathname + url.search + url.hash, { delayMs: 80 });
     };
 
     document.addEventListener("click", handleDocumentClick, true);
     return () => document.removeEventListener("click", handleDocumentClick, true);
   }, []);
 
-  React.useEffect(() => {
+  // Sync mobile status bar theme color cleanly on route changes
+  useEffect(() => {
     const updateThemeForScreen = () => {
       const isMobile = window.innerWidth < 768;
-      const isOverview = pathname === "/" || pathname === "";
-      const shouldBePurple = isMobile && isOverview;
+      const isOverview = route.pathname === "/" || route.pathname === "";
+      const shouldBePurple = isMobile && isOverview && !navTargetId;
       const targetColor = shouldBePurple ? "#230348" : "#F5F6FF";
 
       document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
@@ -122,9 +190,18 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     updateThemeForScreen();
     window.addEventListener("resize", updateThemeForScreen);
     return () => window.removeEventListener("resize", updateThemeForScreen);
-  }, [pathname]);
+  }, [route.pathname, navTargetId]);
 
-  const isAuthRoute = pathname === "/login" || pathname === "/register";
+  const isAuthRoute = route.pathname === "/login" || route.pathname === "/register";
+  const isMobileOverviewSurface = navTargetId
+    ? navTargetId === "overview"
+    : route.pathname === "/";
+
+  // GPU-composited directional horizontal slide (native iOS feel, zero lag)
+  const slideOffset = useMemo(() => {
+    if (shouldReduceMotion || route.direction === 0) return 0;
+    return route.direction > 0 ? 18 : -18;
+  }, [route.direction, shouldReduceMotion]);
 
   if (isLoading) {
     return null;
@@ -138,16 +215,13 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     return <main className="min-h-screen w-full">{children}</main>;
   }
 
-  const isMobileOverviewSurface =
-    (navTargetId ? navTargetId === "overview" : pathname === "/");
-
   return (
     <>
       {navTargetId && <TopProgressBar />}
       <Header />
       <main
         className={cn(
-          "max-w-7xl mx-auto pb-28 sm:pb-28 w-full flex-1",
+          "max-w-7xl mx-auto pb-28 sm:pb-28 w-full flex-1 overflow-x-clip",
           isMobileOverviewSurface
             ? "px-0 pt-0 sm:px-8 sm:pt-9"
             : "px-3.5 sm:px-8 pt-4 sm:pt-9"
@@ -157,16 +231,31 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
           {navTargetId ? (
             <motion.div
               key={`skeleton-${navTargetId}`}
-              initial={{ opacity: 0.2 }}
+              initial={{ opacity: 0.3 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
               className="w-full"
             >
               {renderRouteSkeleton(navTargetId)}
             </motion.div>
+          ) : route.coreTab ? (
+            <motion.div
+              key={`tab-${route.coreTab}`}
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0.25, x: slideOffset }}
+              animate={{ opacity: 1, x: 0, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
+              exit={
+                shouldReduceMotion
+                  ? { opacity: 1 }
+                  : { opacity: 0, x: slideOffset * -0.45, transition: { duration: 0.11, ease: [0.4, 0, 1, 1] } }
+              }
+              style={{ willChange: "transform, opacity" }}
+              className="w-full"
+            >
+              {renderCoreTab(route.coreTab)}
+            </motion.div>
           ) : (
-            <PageTransition key={pathname}>
+            <PageTransition key={nextPathname}>
               {children}
             </PageTransition>
           )}

@@ -1,76 +1,40 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Calendar, Receipt, HandCoins, Settings } from "lucide-react";
 import { LiquidGlassTabBar, LiquidGlassTabItem } from "@/components/ui/liquid-glass-tab-bar";
-import { apiCache } from "@/lib/api-cache";
+import { CORE_TAB_PATHS, CoreTabId, useFinoraRoute } from "@/lib/route-state";
+import { navigateTo } from "@/lib/navigate";
 
-const NAV_ROUTES = [
-  { id: "overview", label: "Overview", href: "/", icon: <LayoutDashboard className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
-  { id: "calendar", label: "Calendar", href: "/calendar/", icon: <Calendar className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
-  { id: "transactions", label: "Txns", href: "/transactions/", icon: <Receipt className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
-  { id: "debt-lent", label: "Debt", href: "/debt-lent/", icon: <HandCoins className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
-  { id: "settings", label: "Settings", href: "/settings/", icon: <Settings className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
+const TAB_ITEMS: LiquidGlassTabItem[] = [
+  { id: "overview", label: "Overview", icon: <LayoutDashboard className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
+  { id: "calendar", label: "Calendar", icon: <Calendar className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
+  { id: "transactions", label: "Txns", icon: <Receipt className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
+  { id: "debt-lent", label: "Debt", icon: <HandCoins className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
+  { id: "settings", label: "Settings", icon: <Settings className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
 ];
 
-const TAB_ITEMS: LiquidGlassTabItem[] = NAV_ROUTES.map((r) => ({
-  id: r.id,
-  label: r.label,
-  icon: r.icon,
-}));
-
-function normalize(p: string) {
-  return (p || "").replace(/\/+$/, "") || "/";
-}
-
-const SKELETON_AFTER_MS = 100;
-const NAV_AFTER_MS = 230;
-
 export default function NavigationDock() {
-  const pathname = usePathname();
-  const skelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const currentPath = normalize(pathname);
-  const routeId =
-    NAV_ROUTES.find((r) => normalize(r.href) === currentPath)?.id ?? "overview";
-
-  const [visualId, setVisualId] = useState(routeId);
+  const nextPathname = usePathname();
+  const route = useFinoraRoute(nextPathname);
+  const currentTabId: CoreTabId = route.coreTab ?? "overview";
+  const [visualId, setVisualId] = useState<string>(currentTabId);
 
   useEffect(() => {
-    setVisualId(routeId);
-  }, [routeId]);
-
-  useEffect(() => {
-    return () => {
-      if (skelTimerRef.current) clearTimeout(skelTimerRef.current);
-      if (navTimerRef.current) clearTimeout(navTimerRef.current);
-    };
-  }, []);
+    setVisualId(currentTabId);
+  }, [currentTabId]);
 
   const handleChange = (id: string) => {
-    const target = NAV_ROUTES.find((r) => r.id === id);
-    if (!target) return;
+    const tabId = id as CoreTabId;
+    const targetHref = CORE_TAB_PATHS[tabId];
+    if (!targetHref) return;
 
-    // 1. Slide & lift the LiquidGlassTabBar lens immediately at 60fps
-    setVisualId(id);
+    // 1. Glide the LiquidGlassTabBar lens immediately with uninterrupted 60/120fps physics
+    setVisualId(tabId);
 
-    if (normalize(target.href) === currentPath) return;
-
-    if (skelTimerRef.current) clearTimeout(skelTimerRef.current);
-    if (navTimerRef.current) clearTimeout(navTimerRef.current);
-
-    // 2. Morph old page into the target page's shimmer skeleton (zero blank flash!)
-    skelTimerRef.current = setTimeout(() => {
-      window.dispatchEvent(new CustomEvent("finora-navigating", { detail: { id: target.id } }));
-    }, SKELETON_AFTER_MS);
-
-    // 3. Flush cache & navigate reliably right as the lens & skeleton settle
-    navTimerRef.current = setTimeout(() => {
-      apiCache.flushNow();
-      window.location.assign(target.href);
-    }, NAV_AFTER_MS);
+    // 2. Instant zero-reload SPA transition (tab bar stays mounted permanently!)
+    navigateTo(targetHref);
   };
 
   return (

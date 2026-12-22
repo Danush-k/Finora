@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { ROUTE_CHANGED_EVENT } from "@/lib/route-state";
 import { api } from "@/lib/api";
 import { Transaction, TransactionRequest } from "@/types";
 import TransactionTable from "@/components/transactions/TransactionTable";
@@ -31,7 +31,20 @@ const CATEGORIES = ["ALL", ...ALL_CATEGORIES];
 
 function TransactionsContent() {
   const { toast } = useToast();
-  const searchParams = useSearchParams();
+  const [urlSearch, setUrlSearch] = useState<string>(() =>
+    typeof window !== "undefined" ? window.location.search : ""
+  );
+
+  useEffect(() => {
+    const syncSearch = () => setUrlSearch(window.location.search || "");
+    syncSearch();
+    window.addEventListener("popstate", syncSearch);
+    window.addEventListener(ROUTE_CHANGED_EVENT, syncSearch);
+    return () => {
+      window.removeEventListener("popstate", syncSearch);
+      window.removeEventListener(ROUTE_CHANGED_EVENT, syncSearch);
+    };
+  }, []);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
@@ -77,12 +90,13 @@ function TransactionsContent() {
   const handledHighlightRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (searchParams.get("action") === "new") {
+    const params = new URLSearchParams(urlSearch);
+    if (params.get("action") === "new") {
       setEditingTxn(null);
       setModalOpen(true);
     }
 
-    const highlightId = searchParams.get("highlight");
+    const highlightId = params.get("highlight");
     if (highlightId && handledHighlightRef.current !== highlightId) {
       handledHighlightRef.current = highlightId;
       setHighlightedTxnId(highlightId);
@@ -92,7 +106,6 @@ function TransactionsContent() {
           if (txn) {
             setEditingTxn(txn);
             setModalOpen(true);
-            // Also inject into current list top if not present so it's visibly highlighted behind
             setTransactions((prev) =>
               prev.some((t) => t.id === txn.id) ? prev : [txn, ...prev]
             );
@@ -103,7 +116,7 @@ function TransactionsContent() {
           toast.error("Transaction Not Found", "Could not locate the linked bank transaction.");
         });
     }
-  }, [searchParams, toast]);
+  }, [urlSearch, toast]);
 
   const loadTransactions = useCallback(
     async (

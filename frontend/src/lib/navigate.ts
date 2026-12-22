@@ -1,14 +1,17 @@
 import { apiCache } from "./api-cache";
+import { emitRouteChange, getCoreTabId, normalizePath } from "./route-state";
 
 /**
- * Reliable navigation helper for Next.js static export on Firebase Hosting.
- * Shows the matching route skeleton immediately via "finora-navigating",
- * then performs a crisp full navigation with trailing-slash normalization
- * so pages never stall waiting for a manual browser reload.
+ * High-speed hybrid navigation for Finora static export on Firebase Hosting:
+ *  - Between any of the 5 core tabs (Overview, Calendar, Txns, Debt, Settings):
+ *    ZERO document reload! Uses history.pushState + instant directional GPU slide
+ *    inside AppShell so LiquidGlassTabBar, Header & Firebase stay mounted at 60/120fps.
+ *  - Sub-routes (e.g. /dashboard/expenses/categories/...):
+ *    Uses reliable full navigation after flushing cache so static export never hangs.
  */
 
 export function resolveRouteSkeletonId(pathname: string): string {
-  const clean = (pathname || "/").replace(/\/+$/, "") || "/";
+  const clean = normalizePath(pathname);
   if (clean === "/") return "overview";
   if (clean.startsWith("/calendar")) return "calendar";
   if (clean.startsWith("/transactions")) return "transactions";
@@ -22,7 +25,6 @@ export function normalizeStaticHref(rawHref: string): string {
   if (typeof window === "undefined") return rawHref;
   try {
     const url = new URL(rawHref, window.location.origin);
-    // Leave non-root file extensions (e.g. .png, .csv, .pdf) untouched
     if (!/\.[a-z0-9]+$/i.test(url.pathname) && !url.pathname.endsWith("/")) {
       url.pathname = `${url.pathname}/`;
     }
@@ -33,7 +35,6 @@ export function normalizeStaticHref(rawHref: string): string {
 }
 
 let navTimer: ReturnType<typeof setTimeout> | null = null;
-let skelTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function navigateTo(rawHref: string, options?: { immediate?: boolean; delayMs?: number }) {
   if (typeof window === "undefined") return;
@@ -47,30 +48,42 @@ export function navigateTo(rawHref: string, options?: { immediate?: boolean; del
     return;
   }
 
-  // Same exact page & query — nothing to navigate
-  if (
-    targetUrl.pathname === window.location.pathname &&
-    targetUrl.search === window.location.search &&
-    targetUrl.hash
-  ) {
+  const targetCoreTab = getCoreTabId(targetUrl.pathname);
+
+  // Instant, zero-reload SPA tab switch for all 5 core routes!
+  if (targetCoreTab !== null) {
+    if (navTimer) {
+      clearTimeout(navTimer);
+      navTimer = null;
+    }
+
+    const currentFull = normalizeStaticHref(window.location.pathname + window.location.search);
+    const nextFull = normalizeStaticHref(targetUrl.pathname + targetUrl.search);
+
+    if (currentFull === nextFull) {
+      if (targetUrl.hash) return;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    emitRouteChange(href);
+    window.scrollTo({ top: 0, behavior: "auto" });
     return;
   }
 
+  // Non-core sub-routes: flush cache, show target skeleton, navigate reliably
   const skeletonId = resolveRouteSkeletonId(targetUrl.pathname);
-
-  if (skelTimer) clearTimeout(skelTimer);
   if (navTimer) clearTimeout(navTimer);
 
+  apiCache.flushNow();
+  window.dispatchEvent(new CustomEvent("finora-navigating", { detail: { id: skeletonId } }));
+
   if (options?.immediate) {
-    apiCache.flushNow();
-    window.dispatchEvent(new CustomEvent("finora-navigating", { detail: { id: skeletonId } }));
     window.location.assign(href);
     return;
   }
 
-  const delay = options?.delayMs ?? 120;
-  apiCache.flushNow();
-  window.dispatchEvent(new CustomEvent("finora-navigating", { detail: { id: skeletonId } }));
+  const delay = options?.delayMs ?? 90;
   navTimer = setTimeout(() => {
     apiCache.flushNow();
     window.location.assign(href);

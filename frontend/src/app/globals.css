@@ -37,29 +37,19 @@
   --brand-expense: #e11d48;
 }
 
-/* Default document background & smooth native View Transitions */
-@view-transition {
-  navigation: auto;
-}
-
-::view-transition-old(root) {
-  animation: 160ms cubic-bezier(0.22, 1, 0.36, 1) both finora-fade-out;
-}
-::view-transition-new(root) {
-  animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both finora-fade-in;
-}
-
+/* Subtle fade for hard sub-route loads only (core 5 tabs use 60/120fps in-place directional GPU slides!) */
 @keyframes finora-fade-out {
   from { opacity: 1; }
   to { opacity: 0; }
 }
 @keyframes finora-fade-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 html, body {
   background-color: #F5F6FF;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -68,11 +58,19 @@ body {
   font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
   overflow-x: hidden;
+  overscroll-behavior-y: none;
   background-image: 
     radial-gradient(at 0% 0%, rgba(108, 59, 255, 0.08) 0px, transparent 45%),
     radial-gradient(at 100% 15%, rgba(16, 185, 129, 0.04) 0px, transparent 45%),
     radial-gradient(at 50% 100%, rgba(225, 29, 72, 0.03) 0px, transparent 50%);
   background-attachment: fixed;
+}
+
+/* Disable background-attachment: fixed on mobile — avoids full-screen iOS Safari GPU repaints per frame! */
+@media (max-width: 767px) {
+  body {
+    background-attachment: scroll;
+  }
 }
 
 /* Premium Glassmorphism & Apple Glossy Glass Treatment */

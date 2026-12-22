@@ -7,13 +7,16 @@ import { RefreshCw, AlertCircle, ArrowUpRight, Lock, LogOut, Shield } from "luci
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useFinoraRoute } from "@/lib/route-state";
 import GlassSurface from "@/components/ui/GlassSurface";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast-context";
 import { cn } from "@/lib/utils";
 
 export default function Header() {
-  const pathname = usePathname();
+  const nextPathname = usePathname();
+  const route = useFinoraRoute(nextPathname);
+  const pathname = route.pathname;
   const { user, lock, logout } = useAuth();
   const { success, error: toastError } = useToast();
   const [status, setStatus] = useState<GmailStatus | null>(() => api.getCachedGmailStatus() || null);
