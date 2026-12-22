@@ -1,0 +1,193 @@
+{
+  "points": [
+    {
+      "month": "Apr",
+      "fullMonth": "2025-04",
+      "year": 2025,
+      "monthNumber": 4,
+      "expenses": 5325.9,
+      "income": 4792,
+      "savings": -533.9
+    },
+    {
+      "month": "May",
+      "fullMonth": "2025-05",
+      "year": 2025,
+      "monthNumber": 5,
+      "expenses": 23357.57,
+      "income": 25600,
+      "savings": 2242.43
+    },
+    {
+      "month": "Jun",
+      "fullMonth": "2025-06",
+      "year": 2025,
+      "monthNumber": 6,
+      "expenses": 140226.01,
+      "income": 141442.16,
+      "savings": 1216.15
+    },
+    {
+      "month": "Jul",
+      "fullMonth": "2025-07",
+      "year": 2025,
+      "monthNumber": 7,
+      "expenses": 26383.96,
+      "income": 11739.5,
+      "savings": -14644.46
+    },
+    {
+      "month": "Aug",
+      "fullMonth": "2025-08",
+      "year": 2025,
+      "monthNumber": 8,
+      "expenses": 24070.19,
+      "income": 17839,
+      "savings": -6231.19
+    },
+    {
+      "month": "Sep",
+      "fullMonth": "2025-09",
+      "year": 2025,
+      "monthNumber": 9,
+      "expenses": 84853.55,
+      "income": 88702,
+      "savings": 3848.45
+    },
+    {
+      "month": "Oct",
+      "fullMonth": "2025-10",
+      "year": 2025,
+      "monthNumber": 10,
+      "expenses": 20951.35,
+      "income": 22029,
+      "savings": 1077.65
+    },
+    {
+      "month": "Nov",
+      "fullMonth": "2025-11",
+      "year": 2025,
+      "monthNumber": 11,
+      "expenses": 17743.24,
+      "income": 14431,
+      "savings": -3312.24
+    },
+    {
+      "month": "Dec",
+      "fullMonth": "2025-12",
+      "year": 2025,
+      "monthNumber": 12,
+      "expenses": 9190,
+      "income": 9172,
+      "savings": -18
+    },
+    {
+      "month": "Jan",
+      "fullMonth": "2026-01",
+      "year": 2026,
+      "monthNumber": 1,
+      "expenses": 22625.55,
+      "income": 21353.01,
+      "savings": -1272.54
+    },
+    {
+      "month": "Feb",
+      "fullMonth": "2026-02",
+      "year": 2026,
+      "monthNumber": 2,
+      "expenses": 14081.54,
+      "income": 16631.53,
+      "savings": 2549.99
+    },
+    {
+      "month": "Mar",
+      "fullMonth": "2026-03",
+      "year": 2026,
+      "monthNumber": 3,
+      "expenses": 25153.9,
+      "income": 23030.93,
+      "savings": -2122.97
+    },
+    {
+      "month": "Apr",
+      "fullMonth": "2026-04",
+      "year": 2026,
+      "monthNumber": 4,
+      "expenses": 14819.03,
+      "income": 17598.59,
+      "savings": 2779.56
+    },
+    {
+      "month": "May",
+      "fullMonth": "2026-05",
+      "year": 2026,
+      "monthNumber": 5,
+      "expenses": 33319,
+      "income": 13024,
+      "savings": -20295
+    },
+    {
+      "month": "Jun",
+      "fullMonth": "2026-06",
+      "year": 2026,
+      "monthNumber": 6,
+      "expenses": 332889.95,
+      "income": 54050,
+      "savings": -278839.95
+    },
+    {
+      "month": "Jul",
+      "fullMonth": "2026-07",
+      "year": 2026,
+      "monthNumber": 7,
+      "expenses": 16916.04,
+      "income": 17778,
+      "savings": 861.96
+    },
+    {
+      "month": "Aug",
+      "fullMonth": "2026-08",
+      "year": 2026,
+      "monthNumber": 8,
+      "expenses": 20170.24,
+      "income": 21233,
+      "savings": 1062.76
+    },
+    {
+      "month": "Sep",
+      "fullMonth": "2026-09",
+      "year": 2026,
+      "monthNumber": 9,
+      "expenses": 37806.57,
+      "income": 22140.56,
+      "savings": -15666.01
+    },
+    {
+      "month": "Oct",
+      "fullMonth": "2026-10",
+      "year": 2026,
+      "monthNumber": 10,
+      "expenses": 90063.01,
+      "income": 47242,
+      "savings": -42821.01
+    },
+    {
+      "month": "Nov",
+      "fullMonth": "2026-11",
+      "year": 2026,
+      "monthNumber": 11,
+      "expenses": 32507.55,
+      "income": 30821,
+      "savings": -1686.55
+    },
+    {
+      "month": "Dec",
+      "fullMonth": "2026-12",
+      "year": 2026,
+      "monthNumber": 12,
+      "expenses": 252695.9,
+      "income": 142775,
+      "savings": -109920.9
+    }
+  ]
+}

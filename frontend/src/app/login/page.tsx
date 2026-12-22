@@ -23,10 +23,10 @@ import { useAuth } from "@/lib/auth-context";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, loginWithFaceId, loginWithPasscode, loginWithGoogle, isAuthenticated, isLocked, unlock } = useAuth();
+  const { login, loginWithFaceId, loginWithPasscode, loginWithGoogle, isAuthenticated, isLocked, unlock, authError, clearError } = useAuth();
 
-  const [email, setEmail] = useState("danush@paytrace.app");
-  const [password, setPassword] = useState("••••••••••••");
+  const [email, setEmail] = useState("idanusu.k2006@gmail.com");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -52,20 +52,22 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await login(email, password, rememberMe);
-    router.push("/");
+    const ok = await login(email, password, rememberMe);
+    setLoading(false);
+    if (ok) router.push("/");
   };
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
-    await loginWithGoogle();
-    router.push("/");
+    const ok = await loginWithGoogle();
+    setLoading(false);
+    if (ok) router.push("/");
   };
 
   const handleFaceIdSuccess = async () => {
     setFaceIdModalOpen(false);
-    await loginWithFaceId();
-    router.push("/");
+    const ok = await loginWithFaceId();
+    if (ok) router.push("/");
   };
 
   const handlePinInput = (index: number, val: string) => {
@@ -325,6 +327,14 @@ export default function LoginPage() {
 
                 {/* Card Header */}
                 <div className="mb-5">
+                  {authError && (
+                    <div
+                      onClick={clearError}
+                      className="mb-3 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 cursor-pointer"
+                    >
+                      {authError}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <h2 className="text-2xl font-bold text-[#0F172A] tracking-tight">
                       Welcome back!
@@ -406,8 +416,9 @@ export default function LoginPage() {
                       disabled={loading || pinDigits.some((d) => d === "")}
                       onClick={() => {
                         setLoading(true);
-                        loginWithPasscode(pinDigits.join("")).then(() => {
-                          router.push("/");
+                        loginWithPasscode(pinDigits.join("")).then((ok) => {
+                          setLoading(false);
+                          if (ok) router.push("/");
                         });
                       }}
                       className="btn-primary w-full h-12 rounded-2xl text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"

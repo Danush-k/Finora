@@ -17,12 +17,11 @@ export default function PageTransition({ children, className }: PageTransitionPr
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
+      initial={{ opacity: 0.72 }}
+      animate={{ opacity: 1 }}
       transition={{
-        duration: 0.2,
-        ease: [0.16, 1, 0.3, 1], // Apple standard ease-out curve
+        duration: 0.14,
+        ease: [0.16, 1, 0.3, 1],
       }}
       className={className}
     >

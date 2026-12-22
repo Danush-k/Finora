@@ -7,7 +7,6 @@ import NavigationDock from "./NavigationDock";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import LoginPage from "@/app/login/page";
 import FinoraFoxCompanion from "@/components/common/FinoraFoxCompanion";
-import AppLoader from "@/components/ui/AppLoader";
 import PageTransition from "@/components/ui/PageTransition";
 import { ToastProvider } from "@/lib/toast-context";
 import { cn } from "@/lib/utils";
@@ -26,7 +25,18 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
       const isOverview = pathname === "/" || pathname === "";
       const shouldBePurple = isMobile && isOverview;
 
+      const metas = document.querySelectorAll('meta[name="theme-color"]');
       const targetColor = shouldBePurple ? "#230348" : "#F5F6FF";
+      if (metas.length > 0) {
+        metas.forEach((meta) => {
+          meta.setAttribute("content", targetColor);
+        });
+      } else {
+        const meta = document.createElement("meta");
+        meta.name = "theme-color";
+        meta.content = targetColor;
+        document.head.appendChild(meta);
+      }
       // Remove and re-append meta[name="theme-color"] so iOS Safari/PWA immediately repaints on SPA route changes
       document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
       const meta = document.createElement("meta");
@@ -46,9 +56,9 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
 
   const isAuthRoute = pathname === "/login" || pathname === "/register";
 
-  // During initial session check: Apple-inspired elegant loader with F logo glow
+  // Avoid flashing the full-screen Finora logo splash on every route change / refresh
   if (isLoading) {
-    return <AppLoader />;
+    return null;
   }
 
   // If user is not authenticated or the app is locked, present the Login / Face ID Lockscreen

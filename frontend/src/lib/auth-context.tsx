@@ -2,8 +2,19 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  signOut,
+  User,
+} from "firebase/auth";
+import { auth, googleProvider } from "./firebase";
+import { apiCache } from "./api-cache";
+import { invalidateFirestoreCache } from "./firestore-service";
 
 export interface UserProfile {
+  uid?: string;
   name: string;
   email: string;
   avatar?: string;
@@ -16,6 +27,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLocked: boolean;
   isLoading: boolean;
+  authError: string | null;
   login: (email: string, password?: string, rememberMe?: boolean) => Promise<boolean>;
   loginWithFaceId: () => Promise<boolean>;
   loginWithPasscode: (passcode: string) => Promise<boolean>;
@@ -23,17 +35,21 @@ interface AuthContextType {
   lock: () => void;
   unlock: () => void;
   logout: () => void;
+  clearError: () => void;
 }
 
-const DEFAULT_USER: UserProfile = {
-  name: "Danush",
-  email: "danush@paytrace.app",
-  avatar: "/finora-fox-mascot.png",
-  role: "Account Owner",
-  lastLogin: "Today, Just now",
-};
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+function mapFirebaseUser(fbUser: User): UserProfile {
+  return {
+    uid: fbUser.uid,
+    name: fbUser.displayName || fbUser.email?.split("@")[0] || "Danush",
+    email: fbUser.email || "",
+    avatar: fbUser.photoURL || "/finora-fox-mascot.png",
+    role: "Account Owner",
+    lastLogin: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+  };
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -41,109 +57,107 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
 
-  // Initialize from localStorage
+  // Optimistically hydrate cached profile on Frame 1 so route reloads don't flash a loading screen
   useEffect(() => {
     try {
-      const storedToken = localStorage.getItem("finora_auth_token");
       const storedUser = localStorage.getItem("finora_user_profile");
       const storedLockState = localStorage.getItem("finora_app_locked");
-
-      if (storedToken) {
+      if (storedUser) {
+        setUser(JSON.parse(storedUser));
         setIsAuthenticated(true);
-        if (storedUser) {
-          setUser(JSON.parse(storedUser));
-        } else {
-          setUser(DEFAULT_USER);
-        }
         setIsLocked(storedLockState === "true");
-      } else {
-        // Not authenticated yet
-        setIsAuthenticated(false);
-        setUser(null);
-        setIsLocked(false);
+        setIsLoading(false);
       }
-    } catch (e) {
-      console.error("Auth state initialization error:", e);
-      setIsAuthenticated(false);
-    } finally {
-      setIsLoading(false);
+    } catch {
+      // ignore storage errors
     }
+
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      if (fbUser) {
+        const profile = mapFirebaseUser(fbUser);
+        setUser(profile);
+        setIsAuthenticated(true);
+        const storedLockState = typeof window !== "undefined" ? localStorage.getItem("finora_app_locked") : null;
+        setIsLocked(storedLockState === "true");
+        if (typeof window !== "undefined") {
+          localStorage.setItem("finora_user_profile", JSON.stringify(profile));
+        }
+      } else {
+        setUser(null);
+        setIsAuthenticated(false);
+        setIsLocked(false);
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("finora_user_profile");
+        }
+      }
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
-  const login = async (email: string, _password?: string, rememberMe: boolean = true): Promise<boolean> => {
-    setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 450));
+  const clearError = () => setAuthError(null);
 
-    const loggedInUser: UserProfile = {
-      name: email.split("@")[0] || "Danush",
-      email: email,
-      avatar: "/finora-fox-mascot.png",
-      role: "Account Owner",
-      lastLogin: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    };
-
-    if (rememberMe) {
-      localStorage.setItem("finora_auth_token", "finora_token_" + Date.now());
-      localStorage.setItem("finora_user_profile", JSON.stringify(loggedInUser));
-      localStorage.removeItem("finora_app_locked");
+  const login = async (email: string, password?: string): Promise<boolean> => {
+    setAuthError(null);
+    if (!password) {
+      setAuthError("Please enter your password, or use Continue with Google.");
+      return false;
     }
-
-    setUser(loggedInUser);
-    setIsAuthenticated(true);
-    setIsLocked(false);
-    setIsLoading(false);
-    return true;
-  };
-
-  const loginWithFaceId = async (): Promise<boolean> => {
-    setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 600));
-
-    localStorage.setItem("finora_auth_token", "finora_token_faceid_" + Date.now());
-    localStorage.setItem("finora_user_profile", JSON.stringify(DEFAULT_USER));
-    localStorage.removeItem("finora_app_locked");
-
-    setUser(DEFAULT_USER);
-    setIsAuthenticated(true);
-    setIsLocked(false);
-    setIsLoading(false);
-    return true;
-  };
-
-  const loginWithPasscode = async (passcode: string): Promise<boolean> => {
-    setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 400));
-
-    if (passcode.length >= 4) {
-      localStorage.setItem("finora_auth_token", "finora_token_pin_" + Date.now());
-      localStorage.setItem("finora_user_profile", JSON.stringify(DEFAULT_USER));
-      localStorage.removeItem("finora_app_locked");
-
-      setUser(DEFAULT_USER);
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      setUser(mapFirebaseUser(cred.user));
       setIsAuthenticated(true);
       setIsLocked(false);
-      setIsLoading(false);
+      localStorage.removeItem("finora_app_locked");
       return true;
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Email sign-in failed. Try Continue with Google.";
+      setAuthError(message.replace(/^Firebase:\s*/i, ""));
+      return false;
     }
-
-    setIsLoading(false);
-    return false;
   };
 
   const loginWithGoogle = async (): Promise<boolean> => {
-    setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    setAuthError(null);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      setUser(mapFirebaseUser(cred.user));
+      setIsAuthenticated(true);
+      setIsLocked(false);
+      localStorage.removeItem("finora_app_locked");
+      return true;
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Google Sign-In was cancelled or failed.";
+      setAuthError(message.replace(/^Firebase:\s*/i, ""));
+      return false;
+    }
+  };
 
-    localStorage.setItem("finora_auth_token", "finora_token_google_" + Date.now());
-    localStorage.setItem("finora_user_profile", JSON.stringify(DEFAULT_USER));
-    localStorage.removeItem("finora_app_locked");
+  // Face ID & PIN act as quick unlock if a Firebase session is active; otherwise prompt Google Sign-In
+  const loginWithFaceId = async (): Promise<boolean> => {
+    if (auth.currentUser) {
+      setIsLocked(false);
+      localStorage.removeItem("finora_app_locked");
+      return true;
+    }
+    return loginWithGoogle();
+  };
 
-    setUser(DEFAULT_USER);
-    setIsAuthenticated(true);
-    setIsLocked(false);
-    setIsLoading(false);
-    return true;
+  const loginWithPasscode = async (passcode: string): Promise<boolean> => {
+    if (passcode.length < 4) return false;
+    if (auth.currentUser) {
+      setIsLocked(false);
+      localStorage.removeItem("finora_app_locked");
+      return true;
+    }
+    return loginWithGoogle();
   };
 
   const lock = () => {
@@ -160,10 +174,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("finora_auth_token");
     localStorage.removeItem("finora_user_profile");
     localStorage.removeItem("finora_app_locked");
-    setUser(null);
-    setIsAuthenticated(false);
-    setIsLocked(false);
-    router.push("/login");
+    apiCache.invalidate();
+    invalidateFirestoreCache();
+    signOut(auth).finally(() => {
+      setUser(null);
+      setIsAuthenticated(false);
+      setIsLocked(false);
+      router.push("/login");
+    });
   };
 
   return (
@@ -173,6 +191,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated,
         isLocked,
         isLoading,
+        authError,
         login,
         loginWithFaceId,
         loginWithPasscode,
@@ -180,6 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lock,
         unlock,
         logout,
+        clearError,
       }}
     >
       {children}

@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == "idanusu.k2006@gmail.com";
+    }
+
+    match /transactions/{id} {
+      allow read, write: if isOwner();
+    }
+
+    match /category_budgets/{id} {
+      allow read, write: if isOwner();
+    }
+
+    match /debt_lent_records/{id} {
+      allow read, write: if isOwner();
+    }
+
+    match /merchant_rules/{id} {
+      allow read, write: if isOwner();
+    }
+
+    match /meta/{id} {
+      allow read, write: if isOwner();
+    }
+
+    match /emailProcessing/{id} {
+      allow read: if isOwner();
+      allow write: if false; // Managed by sync job / Admin SDK only
+    }
+
+    match /googleCredentials/{id} {
+      allow read, write: if false; // OAuth tokens: server/Admin SDK only
+    }
+  }
+}

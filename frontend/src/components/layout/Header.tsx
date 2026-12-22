@@ -30,8 +30,6 @@ export default function Header() {
 
   useEffect(() => {
     fetchStatus();
-    const interval = setInterval(fetchStatus, 30000);
-    return () => clearInterval(interval);
   }, []);
 
   const handleQuickSync = async () => {
@@ -42,7 +40,10 @@ export default function Header() {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("finora-sync-completed"));
       }
-      success("Sync Started", res?.message || "HDFC bank alerts are syncing in the background.");
+      success(
+        res && res.processed > 0 ? "Transactions Synced" : "Sync Checked",
+        res?.message || "Checked Gmail for new HDFC bank alerts."
+      );
     } catch (e: any) {
       console.error(e);
       const msg = e?.message || "Could not synchronize with Gmail.";
@@ -109,6 +110,15 @@ export default function Header() {
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Gmail Linked</span>
               <span className="text-slate-500 font-normal text-[11px]">({status.email})</span>
+            </div>
+          ) : status?.errorMessage === "FUNCTIONS_PENDING" ? (
+            <div
+              className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50/90 border border-emerald-200 text-emerald-700 text-xs font-semibold shadow-2xs"
+              title="Cloud Firestore live • Automated Gmail sync awaits Blaze upgrade"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>Firestore Live</span>
+              <span className="text-slate-500 font-normal text-[11px]">({status.totalTransactionsExtracted.toLocaleString()} txns)</span>
             </div>
           ) : (
             <button
