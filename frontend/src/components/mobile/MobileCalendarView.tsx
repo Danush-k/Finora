@@ -15,6 +15,7 @@ import {
   Layers,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { navigateTo } from "@/lib/navigate";
 import CategoryBudgetModal from "@/components/dashboard/CategoryBudgetModal";
 import MobileTransactionSheet from "@/components/mobile/MobileTransactionSheet";
 import TransactionModal from "@/components/transactions/TransactionModal";
@@ -893,7 +894,7 @@ export default function MobileCalendarView() {
               </p>
               <button
                 type="button"
-                onClick={() => router.push("/transactions?action=new")}
+                onClick={() => navigateTo("/transactions/?action=new")}
                 className="btn-primary mt-3 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />

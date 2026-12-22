@@ -19,6 +19,7 @@ import {
   SettingsSkeleton,
 } from "@/components/common/LoadingSkeletons";
 import { cn } from "@/lib/utils";
+import { navigateTo, normalizeStaticHref } from "@/lib/navigate";
 
 function renderRouteSkeleton(routeId: string) {
   switch (routeId) {
@@ -45,7 +46,7 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     setNavTargetId(null);
   }, [pathname]);
 
-  // Listen for smooth page transition trigger from NavigationDock
+  // Listen for smooth page transition trigger from NavigationDock / links
   useEffect(() => {
     const onNavigating = (e: Event) => {
       const detail = (e as CustomEvent<{ id?: string }>).detail;
@@ -53,6 +54,51 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("finora-navigating", onNavigating);
     return () => window.removeEventListener("finora-navigating", onNavigating);
+  }, []);
+
+  // Global interceptor for all internal <Link>/<a> clicks so static-export
+  // navigation (e.g. "Back to Dashboard", category cards, view-all links)
+  // never gets stuck waiting for a manual browser reload.
+  useEffect(() => {
+    const handleDocumentClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      if (anchor.hasAttribute("download")) return;
+      const targetAttr = anchor.getAttribute("target");
+      if (targetAttr && targetAttr !== "_self") return;
+
+      const rawHref = anchor.getAttribute("href");
+      if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("mailto:") || rawHref.startsWith("tel:") || rawHref.startsWith("javascript:")) {
+        return;
+      }
+
+      let url: URL;
+      try {
+        url = new URL(anchor.href, window.location.origin);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+      if (/\.(png|jpe?g|svg|webp|ico|pdf|csv|json|zip)$/i.test(url.pathname)) return;
+
+      const currentFull = normalizeStaticHref(window.location.pathname + window.location.search);
+      const nextFull = normalizeStaticHref(url.pathname + url.search);
+      if (currentFull === nextFull) {
+        if (url.hash) return;
+        e.preventDefault();
+        return;
+      }
+
+      e.preventDefault();
+      navigateTo(url.pathname + url.search + url.hash, { delayMs: 90 });
+    };
+
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => document.removeEventListener("click", handleDocumentClick, true);
   }, []);
 
   React.useEffect(() => {

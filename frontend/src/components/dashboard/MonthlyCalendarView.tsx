@@ -16,6 +16,7 @@ import {
   Calendar as CalendarIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { navigateTo } from "@/lib/navigate";
 import CategoryBadge from "@/components/common/CategoryBadge";
 import CategoryBudgetModal from "@/components/dashboard/CategoryBudgetModal";
 import { motion, AnimatePresence } from "framer-motion";
@@ -181,7 +182,7 @@ export default function MonthlyCalendarView() {
   };
 
   const handleNavigateToMappedRecord = (recordId: string, type: "LENT" | "DEBT") => {
-    router.push(`/debt-lent?tab=${type}&recordId=${recordId}`);
+    navigateTo(`/debt-lent/?tab=${type}&recordId=${recordId}`);
   };
 
   // Quick lookup map for mapped transactions (Lent, Debt, Repayments)

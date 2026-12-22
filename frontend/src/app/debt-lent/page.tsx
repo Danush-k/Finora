@@ -55,6 +55,56 @@ export default function DebtLentPage() {
   const [search, setSearch] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  // Modals & Grouping
+  const [viewMode, setViewMode] = useState<"grouped" | "flat">("grouped");
+  const [uiStateHydrated, setUiStateHydrated] = useState(false);
+
+  // Restore saved tab, status filter (ALL/ACTIVE/PARTIAL/SETTLED/OVERDUE), and view mode
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlTab = params.get("tab");
+      const raw = localStorage.getItem("finora_debt_lent_ui_state");
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          activeTab?: "LENT" | "DEBT";
+          statusFilter?: DebtLentStatus | "ALL";
+          viewMode?: "grouped" | "flat";
+        };
+        if (!urlTab && (parsed.activeTab === "LENT" || parsed.activeTab === "DEBT")) {
+          setActiveTab(parsed.activeTab);
+        }
+        if (
+          parsed.statusFilter &&
+          ["ALL", "ACTIVE", "PARTIALLY_SETTLED", "SETTLED", "OVERDUE"].includes(parsed.statusFilter)
+        ) {
+          setStatusFilter(parsed.statusFilter);
+        }
+        if (parsed.viewMode === "grouped" || parsed.viewMode === "flat") {
+          setViewMode(parsed.viewMode);
+        }
+      }
+    } catch {
+      // ignore invalid storage
+    } finally {
+      setUiStateHydrated(true);
+    }
+  }, []);
+
+  // Persist user's Debt & Lent tab, filter, and view selection across page switches/reloads
+  useEffect(() => {
+    if (!uiStateHydrated || typeof window === "undefined") return;
+    try {
+      localStorage.setItem(
+        "finora_debt_lent_ui_state",
+        JSON.stringify({ activeTab, statusFilter, viewMode })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeTab, statusFilter, viewMode, uiStateHydrated]);
+
   // Active records computed in-memory for instant, zero-flicker tab switching
   const activeRecords = useMemo(() => {
     const raw = recordsCache[activeTab] || [];
@@ -81,7 +131,6 @@ export default function DebtLentPage() {
   }, [search, recordsCache, activeTab]);
 
   // Modals & Grouping
-  const [viewMode, setViewMode] = useState<"grouped" | "flat">("grouped");
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<DebtLentRecord | null>(null);

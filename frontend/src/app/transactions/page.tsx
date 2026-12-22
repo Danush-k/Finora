@@ -73,13 +73,37 @@ function TransactionsContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [editingTxn, setEditingTxn] = useState<Transaction | null>(null);
+  const [highlightedTxnId, setHighlightedTxnId] = useState<string | null>(null);
+  const handledHighlightRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (searchParams.get("action") === "new") {
       setEditingTxn(null);
       setModalOpen(true);
     }
-  }, [searchParams]);
+
+    const highlightId = searchParams.get("highlight");
+    if (highlightId && handledHighlightRef.current !== highlightId) {
+      handledHighlightRef.current = highlightId;
+      setHighlightedTxnId(highlightId);
+      api
+        .getTransactionById(highlightId)
+        .then((txn) => {
+          if (txn) {
+            setEditingTxn(txn);
+            setModalOpen(true);
+            // Also inject into current list top if not present so it's visibly highlighted behind
+            setTransactions((prev) =>
+              prev.some((t) => t.id === txn.id) ? prev : [txn, ...prev]
+            );
+          }
+        })
+        .catch((err) => {
+          console.error("Failed to fetch highlighted transaction:", err);
+          toast.error("Transaction Not Found", "Could not locate the linked bank transaction.");
+        });
+    }
+  }, [searchParams, toast]);
 
   const loadTransactions = useCallback(
     async (
@@ -358,6 +382,7 @@ function TransactionsContent() {
           transactions={transactions}
           loading={initialLoading}
           isFetching={isFetching}
+          highlightedId={highlightedTxnId}
           onEdit={(txn) => {
             setEditingTxn(txn);
             setModalOpen(true);
@@ -402,6 +427,11 @@ function TransactionsContent() {
         onClose={() => {
           setModalOpen(false);
           setEditingTxn(null);
+          if (typeof window !== "undefined" && window.location.search.includes("highlight=")) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("highlight");
+            window.history.replaceState({}, "", url.pathname + url.search);
+          }
         }}
         onSubmit={handleCreateOrUpdate}
         initialData={editingTxn}

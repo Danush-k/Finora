@@ -16,7 +16,8 @@ import {
   ArrowUp,
   RefreshCw,
 } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { navigateTo } from "@/lib/navigate";
 
 interface FinoraFoxCompanionProps {
   onOpenBudgetModal?: () => void;
@@ -26,7 +27,6 @@ export default function FinoraFoxCompanion({
   onOpenBudgetModal,
 }: FinoraFoxCompanionProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [bubbleText, setBubbleText] = useState("Need to seek a section? Tap me! 🦊");
@@ -63,7 +63,7 @@ export default function FinoraFoxCompanion({
       }
     }
     if (fallbackPath) {
-      router.push(fallbackPath);
+      navigateTo(fallbackPath);
     }
   };
 
@@ -270,7 +270,7 @@ export default function FinoraFoxCompanion({
                   type="button"
                   onClick={() => {
                     setIsOpen(false);
-                    router.push("/calendar");
+                    navigateTo("/calendar/");
                   }}
                   className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-slate-50/80 hover:bg-[#6C3BFF]/8 border border-slate-200/60 hover:border-[#6C3BFF]/30 transition-all text-left cursor-pointer group"
                 >

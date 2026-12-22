@@ -12,6 +12,7 @@ interface TransactionTableProps {
   onDelete: (id: string) => void;
   loading?: boolean;
   isFetching?: boolean;
+  highlightedId?: string | null;
 }
 
 export default function TransactionTable({
@@ -20,6 +21,7 @@ export default function TransactionTable({
   onDelete,
   loading = false,
   isFetching = false,
+  highlightedId = null,
 }: TransactionTableProps) {
   // Skeleton loader for initial cold load when no data has ever been loaded
   if (loading && (!transactions || transactions.length === 0)) {
@@ -96,11 +98,17 @@ export default function TransactionTable({
           <tbody className="divide-y divide-slate-100 text-slate-800">
             {transactions.map((txn) => {
               const isExpense = txn.transactionType === "EXPENSE";
+              const isHighlighted = Boolean(highlightedId && txn.id === highlightedId);
 
               return (
                 <tr
                   key={txn.id}
-                  className="hover:bg-slate-50/70 transition-colors group"
+                  className={cn(
+                    "transition-colors group",
+                    isHighlighted
+                      ? "bg-purple-50/90 ring-1 ring-inset ring-[#6C3BFF]/40"
+                      : "hover:bg-slate-50/70"
+                  )}
                 >
                   {/* Date */}
                   <td className="py-3.5 px-4 whitespace-nowrap text-slate-500 font-medium">

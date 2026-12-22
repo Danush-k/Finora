@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
 import { DebtLentRecord, RepaymentInstallment, Transaction } from "@/types";
 import { formatCurrency } from "@/lib/utils";
+import { navigateTo } from "@/lib/navigate";
 import {
   X,
   Calendar,
@@ -400,17 +401,42 @@ export default function InstallmentChecklistDrawer({
           {/* 2. Only Meaningful Details (subtle hairlines, zero right-edge clipping) */}
           <div className="divide-y divide-slate-100/90 border-t border-slate-100/90 text-xs min-w-0">
             {cleanLinkedDesc && (
-              <div className="py-3 flex items-center justify-between gap-3 min-w-0">
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="font-medium text-slate-700 truncate">{cleanLinkedDesc}</span>
+              record.linkedTransactionId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigateTo(`/transactions/?highlight=${encodeURIComponent(record.linkedTransactionId!)}`);
+                  }}
+                  title="View this transaction in ledger"
+                  className="w-full py-3 flex items-center justify-between gap-3 min-w-0 text-left group cursor-pointer hover:bg-purple-50/50 -mx-1 px-1 rounded-xl transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <Link2 className="w-3.5 h-3.5 text-[#6C3BFF] shrink-0" />
+                    <span className="font-semibold text-[#5228E0] group-hover:underline truncate">
+                      {cleanLinkedDesc}
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-[#6C3BFF]/70 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  {record.linkedTransactionAmount !== undefined && (
+                    <span className="font-semibold text-slate-900 tabular-nums shrink-0 whitespace-nowrap">
+                      {formatCurrency(record.linkedTransactionAmount)}
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <div className="py-3 flex items-center justify-between gap-3 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="font-medium text-slate-700 truncate">{cleanLinkedDesc}</span>
+                  </div>
+                  {record.linkedTransactionAmount !== undefined && (
+                    <span className="font-semibold text-slate-900 tabular-nums shrink-0 whitespace-nowrap">
+                      {formatCurrency(record.linkedTransactionAmount)}
+                    </span>
+                  )}
                 </div>
-                {record.linkedTransactionAmount !== undefined && (
-                  <span className="font-semibold text-slate-900 tabular-nums shrink-0 whitespace-nowrap">
-                    {formatCurrency(record.linkedTransactionAmount)}
-                  </span>
-                )}
-              </div>
+              )
             )}
 
             {record.amountDifferenceReason && (
@@ -512,12 +538,24 @@ export default function InstallmentChecklistDrawer({
                   return (
                     <div
                       key={inst.id}
-                      className="px-3.5 py-3 flex items-start justify-between gap-2.5 bg-white hover:bg-slate-50/70 transition-colors min-w-0"
+                      onClick={() => {
+                        if (!inst.settled && !busy) {
+                          openMapping(inst.amount, inst.title, inst);
+                        }
+                      }}
+                      className={`px-3.5 py-3 flex items-start justify-between gap-2.5 bg-white transition-colors min-w-0 ${
+                        !inst.settled
+                          ? "cursor-pointer hover:bg-purple-50/40 active:bg-purple-50/70"
+                          : "hover:bg-slate-50/70"
+                      }`}
                     >
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         <button
                           type="button"
-                          onClick={() => handleToggle(inst)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggle(inst);
+                          }}
                           disabled={busy}
                           title={inst.settled ? "Mark unpaid" : "Record repayment"}
                           className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
@@ -558,11 +596,30 @@ export default function InstallmentChecklistDrawer({
                             )}
                           </div>
                           {(instLinkedLabel || instNote) && (
-                            <p className="text-[11px] text-slate-500 mt-1 break-words leading-snug">
-                              {instLinkedLabel && <span className="font-medium text-slate-600">{instLinkedLabel}</span>}
-                              {instLinkedLabel && instNote && <span className="text-slate-300 mx-1">·</span>}
-                              {instNote && <span>{instNote}</span>}
-                            </p>
+                            <div className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+                              {instLinkedLabel && (
+                                inst.linkedTransactionId ? (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onClose();
+                                      navigateTo(`/transactions/?highlight=${encodeURIComponent(inst.linkedTransactionId!)}`);
+                                    }}
+                                    title="View linked bank transaction"
+                                    className="inline-flex items-center gap-1 font-semibold text-[#5228E0] hover:underline cursor-pointer text-left break-words max-w-full"
+                                  >
+                                    <Link2 className="w-3 h-3 shrink-0" />
+                                    <span className="truncate">{instLinkedLabel}</span>
+                                    <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-75" />
+                                  </button>
+                                ) : (
+                                  <span className="font-medium text-slate-600 break-words">{instLinkedLabel}</span>
+                                )
+                              )}
+                              {instLinkedLabel && instNote && <span className="text-slate-300">·</span>}
+                              {instNote && <span className="break-words">{instNote}</span>}
+                            </div>
                           )}
                         </div>
                       </div>
@@ -579,7 +636,10 @@ export default function InstallmentChecklistDrawer({
                         {!inst.settled && (
                           <button
                             type="button"
-                            onClick={() => openMapping(inst.amount, inst.title, inst)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openMapping(inst.amount, inst.title, inst);
+                            }}
                             className="text-[11px] font-semibold text-[#6C3BFF] hover:bg-indigo-50 px-2 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Pay
@@ -588,7 +648,10 @@ export default function InstallmentChecklistDrawer({
 
                         <button
                           type="button"
-                          onClick={() => handleDeleteInstallment(inst.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteInstallment(inst.id);
+                          }}
                           title="Delete"
                           className="p-1 text-slate-300 hover:text-rose-500 transition-colors cursor-pointer"
                         >
