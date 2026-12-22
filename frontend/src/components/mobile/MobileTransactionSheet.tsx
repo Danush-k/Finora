@@ -79,7 +79,7 @@ export default function MobileTransactionSheet({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={onClose}
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+          className="fixed inset-0 bg-slate-950/18 backdrop-blur-[2px]"
         />
 
         {/* Bottom Sheet Drawer */}

@@ -58,7 +58,7 @@ export default function FaceIdScannerModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-slate-950/70 backdrop-blur-md"
+          className="absolute inset-0 bg-slate-950/18 backdrop-blur-[2px]"
         />
 
         {/* Modal Window: Apple iOS Face ID Viewfinder */}

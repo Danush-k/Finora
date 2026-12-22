@@ -175,7 +175,7 @@ export default function FinoraFoxCompanion({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsOpen(false)}
-              className="absolute inset-0 bg-slate-950/40 backdrop-blur-xs pointer-events-auto"
+              className="absolute inset-0 bg-slate-950/18 backdrop-blur-[2px] pointer-events-auto"
             />
 
             {/* Navigator Drawer */}

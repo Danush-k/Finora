@@ -561,7 +561,7 @@ export default function MobileSettingsView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setCurrencySheetOpen(false)}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+              className="fixed inset-0 bg-slate-950/18 backdrop-blur-[2px]"
             />
             <motion.div
               initial={{ y: "100%" }}
@@ -622,7 +622,7 @@ export default function MobileSettingsView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setDateFormatSheetOpen(false)}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+              className="fixed inset-0 bg-slate-950/18 backdrop-blur-[2px]"
             />
             <motion.div
               initial={{ y: "100%" }}
@@ -682,7 +682,7 @@ export default function MobileSettingsView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setDefaultTabSheetOpen(false)}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+              className="fixed inset-0 bg-slate-950/18 backdrop-blur-[2px]"
             />
             <motion.div
               initial={{ y: "100%" }}
@@ -743,7 +743,7 @@ export default function MobileSettingsView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setRulesSheetOpen(false)}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+              className="fixed inset-0 bg-slate-950/18 backdrop-blur-[2px]"
             />
             <motion.div
               initial={{ y: "100%" }}
@@ -847,7 +847,7 @@ export default function MobileSettingsView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setNewRuleModalOpen(false)}
-              className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
+              className="fixed inset-0 bg-slate-950/18 backdrop-blur-[2px]"
             />
             <motion.div
               initial={{ y: "100%" }}
@@ -978,7 +978,7 @@ export default function MobileSettingsView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setSimulatorSheetOpen(false)}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+              className="fixed inset-0 bg-slate-950/18 backdrop-blur-[2px]"
             />
             <motion.div
               initial={{ y: "100%" }}

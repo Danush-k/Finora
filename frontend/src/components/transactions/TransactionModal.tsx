@@ -208,7 +208,7 @@ export default function TransactionModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/18 backdrop-blur-[2px] animate-fadeIn">
       {/* Background click to close */}
       <div className="fixed inset-0" onClick={onClose} />
 

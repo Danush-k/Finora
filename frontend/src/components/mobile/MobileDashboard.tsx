@@ -1329,7 +1329,7 @@ export default function MobileDashboard({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowMonthPicker(false)}
-              className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 cursor-pointer"
+              className="fixed inset-0 bg-slate-950/18 backdrop-blur-[2px] z-50 cursor-pointer"
             />
             <motion.div
               initial={{ y: "100%" }}
