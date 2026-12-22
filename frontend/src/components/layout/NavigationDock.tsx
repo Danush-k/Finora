@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { LayoutDashboard, Calendar, Receipt, HandCoins, Settings } from "lucide-react";
 import { LiquidGlassTabBar, LiquidGlassTabItem } from "@/components/ui/liquid-glass-tab-bar";
-import { useAuth } from "@/lib/auth-context";
 
 const NAV_ROUTES = [
   { id: "overview", label: "Overview", href: "/", icon: <LayoutDashboard className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
@@ -24,15 +23,11 @@ function normalize(p: string) {
   return (p || "").replace(/\/+$/, "") || "/";
 }
 
-const SLIDE_BEFORE_NAV_MS = 150;
-const FALLBACK_HARD_NAV_MS = 900;
+const SLIDE_BEFORE_NAV_MS = 180;
 
 export default function NavigationDock() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { isAuthenticated } = useAuth();
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentPath = normalize(pathname);
   const routeId =
@@ -42,33 +37,11 @@ export default function NavigationDock() {
 
   useEffect(() => {
     setVisualId(routeId);
-    // Cancel hard-nav fallback once SPA route transition succeeds!
-    if (fallbackTimerRef.current) {
-      clearTimeout(fallbackTimerRef.current);
-      fallbackTimerRef.current = null;
-    }
   }, [routeId]);
-
-  // Prefetch all 5 routes smoothly after initial paint so SPA switches feel instant
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const t = setTimeout(() => {
-      NAV_ROUTES.forEach((r) => {
-        if (normalize(r.href) === currentPath) return;
-        try {
-          router.prefetch(r.href);
-        } catch {
-          // ignore prefetch errors
-        }
-      });
-    }, 600);
-    return () => clearTimeout(t);
-  }, [router, currentPath, isAuthenticated]);
 
   useEffect(() => {
     return () => {
       if (navTimerRef.current) clearTimeout(navTimerRef.current);
-      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
     };
   }, []);
 
@@ -76,24 +49,23 @@ export default function NavigationDock() {
     const target = NAV_ROUTES.find((r) => r.id === id);
     if (!target) return;
 
-    // 1. Launch the LiquidGlassTabBar lens smoothly at 60fps
+    // 1. Slide & lift the LiquidGlassTabBar lens immediately at 60fps
     setVisualId(id);
 
     if (normalize(target.href) === currentPath) return;
 
-    // 2. Smooth client-side SPA transition (keeps Header & TabBar permanently mounted!)
+    // 2. Smoothly cross-fade current page content out, keeping header & tab bar crisp
+    const main = document.querySelector("main");
+    if (main) {
+      main.style.transition = "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1)";
+      main.style.opacity = "0";
+      main.style.transform = "translateY(4px)";
+    }
+
+    // 3. Guaranteed navigation right as the lens lands (100% reliable on Safari/PWA/iOS/Chrome)
     if (navTimerRef.current) clearTimeout(navTimerRef.current);
-    if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
-
     navTimerRef.current = setTimeout(() => {
-      router.push(target.href);
-
-      // 3. Safety net only if a static-export RSC fetch ever stalls
-      fallbackTimerRef.current = setTimeout(() => {
-        if (normalize(window.location.pathname) !== normalize(target.href)) {
-          window.location.assign(target.href);
-        }
-      }, FALLBACK_HARD_NAV_MS);
+      window.location.assign(target.href);
     }, SLIDE_BEFORE_NAV_MS);
   };
 
