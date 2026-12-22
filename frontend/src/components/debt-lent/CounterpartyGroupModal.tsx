@@ -86,7 +86,7 @@ export default function CounterpartyGroupModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-[9990] bg-indigo-950/15 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-[9990] bg-slate-950/18 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 12 }}

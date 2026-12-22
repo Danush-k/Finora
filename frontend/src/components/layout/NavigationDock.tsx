@@ -23,10 +23,12 @@ function normalize(p: string) {
   return (p || "").replace(/\/+$/, "") || "/";
 }
 
-const SLIDE_BEFORE_NAV_MS = 180;
+const SKELETON_AFTER_MS = 100;
+const NAV_AFTER_MS = 230;
 
 export default function NavigationDock() {
   const pathname = usePathname();
+  const skelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentPath = normalize(pathname);
@@ -41,6 +43,7 @@ export default function NavigationDock() {
 
   useEffect(() => {
     return () => {
+      if (skelTimerRef.current) clearTimeout(skelTimerRef.current);
       if (navTimerRef.current) clearTimeout(navTimerRef.current);
     };
   }, []);
@@ -54,19 +57,18 @@ export default function NavigationDock() {
 
     if (normalize(target.href) === currentPath) return;
 
-    // 2. Smoothly cross-fade current page content out, keeping header & tab bar crisp
-    const main = document.querySelector("main");
-    if (main) {
-      main.style.transition = "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1)";
-      main.style.opacity = "0";
-      main.style.transform = "translateY(4px)";
-    }
-
-    // 3. Guaranteed navigation right as the lens lands (100% reliable on Safari/PWA/iOS/Chrome)
+    if (skelTimerRef.current) clearTimeout(skelTimerRef.current);
     if (navTimerRef.current) clearTimeout(navTimerRef.current);
+
+    // 2. Morph old page into the target page's shimmer skeleton (zero blank flash!)
+    skelTimerRef.current = setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("finora-navigating", { detail: { id: target.id } }));
+    }, SKELETON_AFTER_MS);
+
+    // 3. Navigate reliably right as the lens & skeleton settle
     navTimerRef.current = setTimeout(() => {
       window.location.assign(target.href);
-    }, SLIDE_BEFORE_NAV_MS);
+    }, NAV_AFTER_MS);
   };
 
   return (

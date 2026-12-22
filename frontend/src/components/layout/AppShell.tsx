@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import Header from "./Header";
 import NavigationDock from "./NavigationDock";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
@@ -9,35 +10,58 @@ import LoginPage from "@/app/login/page";
 import FinoraFoxCompanion from "@/components/common/FinoraFoxCompanion";
 import PageTransition from "@/components/ui/PageTransition";
 import { ToastProvider } from "@/lib/toast-context";
+import {
+  TopProgressBar,
+  DashboardSkeleton,
+  CalendarSkeleton,
+  TransactionsSkeleton,
+  DebtLentSkeleton,
+  SettingsSkeleton,
+} from "@/components/common/LoadingSkeletons";
 import { cn } from "@/lib/utils";
+
+function renderRouteSkeleton(routeId: string) {
+  switch (routeId) {
+    case "calendar":
+      return <CalendarSkeleton />;
+    case "transactions":
+      return <TransactionsSkeleton />;
+    case "debt-lent":
+      return <DebtLentSkeleton />;
+    case "settings":
+      return <SettingsSkeleton />;
+    default:
+      return <DashboardSkeleton />;
+  }
+}
 
 function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { isAuthenticated, isLocked, isLoading } = useAuth();
+  const [navTargetId, setNavTargetId] = useState<string | null>(null);
 
-  // Dynamically ensure theme-color matches:
-  // - Mobile Overview page ('/'): Purple #230348 (status bar matching hero banner)
-  // - Desktop view (all pages): Light #F5F6FF
-  // - Other mobile pages (/transactions, /calendar, /debt-lent, etc.): Old light theme #F5F6FF
+  // Reset skeleton when route finishes mounting
+  useEffect(() => {
+    setNavTargetId(null);
+  }, [pathname]);
+
+  // Listen for smooth page transition trigger from NavigationDock
+  useEffect(() => {
+    const onNavigating = (e: Event) => {
+      const detail = (e as CustomEvent<{ id?: string }>).detail;
+      if (detail?.id) setNavTargetId(detail.id);
+    };
+    window.addEventListener("finora-navigating", onNavigating);
+    return () => window.removeEventListener("finora-navigating", onNavigating);
+  }, []);
+
   React.useEffect(() => {
     const updateThemeForScreen = () => {
       const isMobile = window.innerWidth < 768;
       const isOverview = pathname === "/" || pathname === "";
       const shouldBePurple = isMobile && isOverview;
-
-      const metas = document.querySelectorAll('meta[name="theme-color"]');
       const targetColor = shouldBePurple ? "#230348" : "#F5F6FF";
-      if (metas.length > 0) {
-        metas.forEach((meta) => {
-          meta.setAttribute("content", targetColor);
-        });
-      } else {
-        const meta = document.createElement("meta");
-        meta.name = "theme-color";
-        meta.content = targetColor;
-        document.head.appendChild(meta);
-      }
-      // Remove and re-append meta[name="theme-color"] so iOS Safari/PWA immediately repaints on SPA route changes
+
       document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
       const meta = document.createElement("meta");
       meta.name = "theme-color";
@@ -56,34 +80,46 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
 
   const isAuthRoute = pathname === "/login" || pathname === "/register";
 
-  // Avoid flashing the full-screen Finora logo splash on every route change / refresh
   if (isLoading) {
     return null;
   }
 
-  // If user is not authenticated or the app is locked, present the Login / Face ID Lockscreen
   if (!isAuthenticated || isLocked) {
     return <LoginPage />;
   }
 
-  // If already authenticated and navigating to /login
   if (isAuthRoute) {
     return <main className="min-h-screen w-full">{children}</main>;
   }
 
   return (
     <>
+      {navTargetId && <TopProgressBar />}
       <Header />
-      {/* Mobile-first comfortable padding: full-bleed on mobile overview, expansive on desktop */}
       <main
         className={cn(
           "max-w-7xl mx-auto pb-28 sm:pb-28 w-full flex-1",
           pathname === "/" ? "px-0 pt-0 sm:px-8 sm:pt-9" : "px-3.5 sm:px-8 pt-4 sm:pt-9"
         )}
       >
-        <PageTransition key={pathname}>
-          {children}
-        </PageTransition>
+        <AnimatePresence mode="wait" initial={false}>
+          {navTargetId ? (
+            <motion.div
+              key={`skeleton-${navTargetId}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full"
+            >
+              {renderRouteSkeleton(navTargetId)}
+            </motion.div>
+          ) : (
+            <PageTransition key={pathname}>
+              {children}
+            </PageTransition>
+          )}
+        </AnimatePresence>
       </main>
       <NavigationDock />
       <FinoraFoxCompanion />
@@ -100,4 +136,3 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     </AuthProvider>
   );
 }
-

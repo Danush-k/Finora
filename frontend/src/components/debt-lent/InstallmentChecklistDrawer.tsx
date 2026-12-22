@@ -236,6 +236,24 @@ export default function InstallmentChecklistDrawer({
   const activeAppliedNum = parseFloat(appliedAmount) || (selectedTxn ? selectedTxn.amount : 0) || 0;
   const activeRemainingNum = Math.max(0, activeTargetNum - activeAppliedNum);
 
+  // Hide redundant auto-generated bank boilerplate in Note & duplicate amount in Linked payment
+  const cleanNote =
+    record.description && !/^(EXPENSE|INCOME|REFUND|TRANSFER) via /i.test(record.description.trim())
+      ? record.description.trim()
+      : "";
+  const cleanLinkedDesc = record.linkedTransactionDescription
+    ? record.linkedTransactionDescription.replace(/\s*\(₹[\d,]+(?:\.\d{1,2})?\)\s*$/, "").trim()
+    : "";
+
+  const statusMeta =
+    record.status === "SETTLED"
+      ? { label: "Settled", dot: "bg-emerald-500", text: "text-emerald-600" }
+      : record.status === "PARTIALLY_SETTLED"
+      ? { label: "Partial", dot: "bg-indigo-500", text: "text-indigo-600" }
+      : record.status === "OVERDUE"
+      ? { label: "Overdue", dot: "bg-rose-500", text: "text-rose-600" }
+      : { label: "Active", dot: "bg-emerald-500", text: "text-slate-500" };
+
   const initials = record.counterpartyName
     .split(" ")
     .map((n) => n[0])
@@ -243,31 +261,22 @@ export default function InstallmentChecklistDrawer({
     .join("")
     .toUpperCase();
 
-  const statusBadgeClass =
-    record.status === "SETTLED"
-      ? "bg-emerald-50 text-emerald-700"
-      : record.status === "PARTIALLY_SETTLED"
-      ? "bg-indigo-50 text-indigo-700"
-      : record.status === "OVERDUE"
-      ? "bg-rose-50 text-rose-700"
-      : "bg-slate-100 text-slate-600";
-
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] bg-slate-950/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6 pt-[calc(env(safe-area-inset-top)+16px)]"
+      className="fixed inset-0 z-[9999] bg-slate-950/18 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-6 pt-[calc(env(safe-area-inset-top)+16px)]"
       onClick={onClose}
     >
       <div
-        className="relative bg-white rounded-t-[28px] sm:rounded-3xl shadow-2xl w-full max-w-2xl max-h-[88dvh] flex flex-col overflow-hidden"
+        className="relative bg-white rounded-t-[28px] sm:rounded-3xl shadow-[0_24px_60px_-16px_rgba(15,23,42,0.22)] w-full max-w-md sm:max-w-lg max-h-[86dvh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle on mobile */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
-          <span className="w-10 h-1 rounded-full bg-slate-200" />
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+          <span className="w-9 h-1 rounded-full bg-slate-200/90" />
         </div>
 
-        {/* Clean Single-Row Header */}
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+        {/* Minimal Single-Row Header */}
+        <div className="px-5 py-3.5 flex items-center justify-between shrink-0 bg-white">
           <div className="flex items-center gap-3 min-w-0">
             <div
               className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
@@ -277,17 +286,16 @@ export default function InstallmentChecklistDrawer({
               {initials || (isLent ? "L" : "D")}
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900 truncate">
-                  {record.counterpartyName}
-                </h3>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusBadgeClass}`}>
-                  {record.status === "PARTIALLY_SETTLED" ? "PARTIAL" : record.status}
+              <h3 className="text-[16px] font-bold text-slate-900 truncate leading-tight">
+                {record.counterpartyName}
+              </h3>
+              <p className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5 truncate">
+                <span>{isLent ? "Lent" : "Borrowed"}</span>
+                <span className="text-slate-300">·</span>
+                <span className={`inline-flex items-center gap-1 font-medium ${statusMeta.text}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
+                  {statusMeta.label}
                 </span>
-              </div>
-              <p className="text-xs text-slate-500 truncate">
-                {isLent ? "Money Lent" : "Money Borrowed"}
-                {record.counterpartyPhone ? ` · ${record.counterpartyPhone}` : ""}
               </p>
             </div>
           </div>
@@ -307,7 +315,7 @@ export default function InstallmentChecklistDrawer({
                   onClose();
                 }
               }}
-              title="Delete record"
+              title="Delete"
               className="p-2 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
@@ -322,36 +330,36 @@ export default function InstallmentChecklistDrawer({
           </div>
         </div>
 
-        {/* Scrollable Content (min-h-0 guarantees top NEVER clips!) */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 pb-[calc(env(safe-area-inset-bottom)+24px)] space-y-6">
-          {/* 1. Simple Hero Balance + Single Primary CTA */}
-          <div className="space-y-4">
-            <div className="flex items-end justify-between gap-4">
+        {/* Scrollable Content */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)] space-y-5">
+          {/* 1. Calm Hero Balance + One Action */}
+          <div className="space-y-3.5">
+            <div className="flex items-baseline justify-between gap-4">
               <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {remaining === 0 ? "All settled" : isLent ? "To receive" : "To repay"}
+                <p className="text-[11px] font-medium text-slate-400">
+                  {remaining === 0 ? "Settled" : isLent ? "To receive" : "To repay"}
                 </p>
                 <p
-                  className={`text-3xl font-extrabold tracking-tight tabular-nums mt-0.5 ${
+                  className={`text-[32px] font-extrabold tracking-tight tabular-nums leading-tight ${
                     remaining === 0 ? "text-emerald-600" : isLent ? "text-emerald-700" : "text-slate-900"
                   }`}
                 >
                   {formatCurrency(remaining)}
                 </p>
               </div>
-              <div className="text-right pb-1">
+              <div className="text-right">
                 <p className="text-xs font-semibold text-slate-700 tabular-nums">
-                  {formatCurrency(repaid)} <span className="text-slate-400 font-normal">of {formatCurrency(totalExpected)}</span>
+                  {formatCurrency(repaid)} <span className="text-slate-400 font-normal">/ {formatCurrency(totalExpected)}</span>
                 </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  {record.hasInterest && record.interestRate ? `${record.interestRate}% interest` : "No interest"}
-                  {record.tenureMonths ? ` · ${record.tenureMonths} mo` : ""}
-                  {pct > 0 ? ` · ${pct}% paid` : ""}
-                </p>
+                {record.hasInterest && record.interestRate ? (
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {record.interestRate}%{record.tenureMonths ? ` · ${record.tenureMonths} mo` : ""}
+                  </p>
+                ) : null}
               </div>
             </div>
 
-            {/* Slim Progress Bar */}
+            {/* Minimal Progress Bar */}
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
@@ -361,11 +369,10 @@ export default function InstallmentChecklistDrawer({
               />
             </div>
 
-            {/* ONE Clear Primary Button */}
             {remaining > 0 && (
               <button
                 type="button"
-                onClick={() => openMapping(remaining, "Repayment Settlement")}
+                onClick={() => openMapping(remaining, "Repayment")}
                 className="btn-primary w-full h-11 rounded-2xl text-sm font-semibold text-white inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
                 <Coins className="w-4 h-4 text-white shrink-0" />
@@ -374,16 +381,13 @@ export default function InstallmentChecklistDrawer({
             )}
           </div>
 
-          {/* 2. Clean Flat Details List (no nested card clutter!) */}
-          <div className="divide-y divide-slate-100 border-y border-slate-100 text-xs">
-            {record.linkedTransactionDescription && (
+          {/* 2. Only Meaningful Details (subtle hairlines) */}
+          <div className="divide-y divide-slate-100/90 border-t border-slate-100/90 text-xs">
+            {cleanLinkedDesc && (
               <div className="py-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Link2 className="w-4 h-4 text-slate-400 shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-slate-400">Linked payment</p>
-                    <p className="font-medium text-slate-800 truncate">{record.linkedTransactionDescription}</p>
-                  </div>
+                  <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="font-medium text-slate-700 truncate">{cleanLinkedDesc}</span>
                 </div>
                 {record.linkedTransactionAmount !== undefined && (
                   <span className="font-semibold text-slate-900 tabular-nums shrink-0">
@@ -395,31 +399,14 @@ export default function InstallmentChecklistDrawer({
 
             {record.amountDifferenceReason && (
               <div className="py-3 flex items-center justify-between gap-3">
-                <span className="text-slate-500">Adjustment</span>
+                <span className="text-slate-400">Adjustment</span>
                 <span className="font-medium text-amber-700 text-right">{record.amountDifferenceReason}</span>
               </div>
             )}
 
             <div className="py-3">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[11px] text-slate-400">Note</span>
-                {!editingNote && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNoteDraft(record.description || "");
-                      setEditingNote(true);
-                    }}
-                    className="text-[11px] font-semibold text-[#6C3BFF] hover:text-[#5228E0] inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3" />
-                    <span>{record.description ? "Edit" : "Add"}</span>
-                  </button>
-                )}
-              </div>
-
               {editingNote ? (
-                <div className="space-y-2 mt-1.5">
+                <div className="space-y-2">
                   <textarea
                     rows={2}
                     value={noteDraft}
@@ -446,26 +433,37 @@ export default function InstallmentChecklistDrawer({
                   </div>
                 </div>
               ) : (
-                <p className={`text-xs ${record.description ? "text-slate-700" : "text-slate-400"}`}>
-                  {record.description || "No note added."}
-                </p>
+                <div className="flex items-start justify-between gap-3">
+                  <p className={`text-xs leading-relaxed ${cleanNote ? "text-slate-700" : "text-slate-400"}`}>
+                    {cleanNote || "No note"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNoteDraft(cleanNote);
+                      setEditingNote(true);
+                    }}
+                    className="text-[11px] font-semibold text-[#6C3BFF] hover:text-[#5228E0] shrink-0 cursor-pointer"
+                  >
+                    {cleanNote ? "Edit" : "Add note"}
+                  </button>
+                </div>
               )}
             </div>
           </div>
 
-          {/* 3. Simple Repayments List (zero redundant giant box/button!) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Repayments {installments.length > 0 ? `(${clearedCount}/${installments.length})` : ""}
-              </h4>
-            </div>
-
-            {installments.length === 0 ? (
-              <p className="text-xs text-slate-400 py-4 text-center">
-                No repayments recorded yet.
-              </p>
-            ) : (
+          {/* 3. Ultra-Minimal Repayment History */}
+          {installments.length === 0 ? (
+            <p className="text-[11px] text-slate-400 text-center pt-1">
+              No repayments yet
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <h4 className="text-[11px] font-semibold text-slate-400">
+                  Repayments · {clearedCount}/{installments.length}
+                </h4>
+              </div>
               <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 overflow-hidden">
                 {installments.map((inst) => {
                   const isOverdue = !inst.settled && inst.dueDate && new Date(inst.dueDate) < new Date();
@@ -543,8 +541,8 @@ export default function InstallmentChecklistDrawer({
                   );
                 })}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Clean Repayment Entry / Bank Link Overlay */}
