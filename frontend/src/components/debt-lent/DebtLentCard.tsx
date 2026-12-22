@@ -192,10 +192,10 @@ export default function DebtLentCard({ record, onClick }: DebtLentCardProps) {
 
           {record.amountDifferenceReason && (
             <span
-              className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-lg truncate max-w-[150px]"
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-900 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-lg max-w-full leading-snug"
               title={record.amountDifferenceReason}
             >
-              <span className="truncate">Note: {record.amountDifferenceReason}</span>
+              <span className="truncate">{record.amountDifferenceReason}</span>
             </span>
           )}
         </div>

@@ -92,6 +92,9 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     return <main className="min-h-screen w-full">{children}</main>;
   }
 
+  const isMobileOverviewSurface =
+    (navTargetId ? navTargetId === "overview" : pathname === "/");
+
   return (
     <>
       {navTargetId && <TopProgressBar />}
@@ -99,17 +102,19 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
       <main
         className={cn(
           "max-w-7xl mx-auto pb-28 sm:pb-28 w-full flex-1",
-          pathname === "/" ? "px-0 pt-0 sm:px-8 sm:pt-9" : "px-3.5 sm:px-8 pt-4 sm:pt-9"
+          isMobileOverviewSurface
+            ? "px-0 pt-0 sm:px-8 sm:pt-9"
+            : "px-3.5 sm:px-8 pt-4 sm:pt-9"
         )}
       >
         <AnimatePresence mode="wait" initial={false}>
           {navTargetId ? (
             <motion.div
               key={`skeleton-${navTargetId}`}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0.2 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
               className="w-full"
             >
               {renderRouteSkeleton(navTargetId)}

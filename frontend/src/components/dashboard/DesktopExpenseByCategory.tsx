@@ -198,25 +198,26 @@ export default function DesktopExpenseByCategory({
         {/* A. INTERACTIVE DONUT CHART                                */}
         {/* ========================================================= */}
         {chartData.length > 0 && (
-          <div className="mb-4 pt-1 pb-2 border-b border-slate-100">
-            <div className="relative h-44 w-full flex items-center justify-center">
-              <ResponsiveContainer width="100%" height="100%">
+          <div className="mb-4 pt-1 pb-3 border-b border-slate-100">
+            <div className="relative h-[244px] w-full max-w-[276px] mx-auto flex items-center justify-center">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <PieChart>
                   <Tooltip
+                    wrapperStyle={{ zIndex: 30, outline: "none" }}
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
                         const d = payload[0].payload;
                         return (
-                          <div className="rounded-xl bg-slate-900/95 backdrop-blur-md text-white p-2.5 text-xs shadow-xl border border-white/10 select-none">
+                          <div className="rounded-xl bg-slate-900/95 backdrop-blur-md text-white px-3 py-2 text-xs shadow-xl border border-white/10 select-none">
                             <div className="flex items-center gap-1.5 mb-0.5">
-                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: d.color }} />
-                              <span className="font-extrabold text-white">{d.name}</span>
+                              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
+                              <span className="font-bold text-white">{d.name}</span>
                             </div>
-                            <p className="text-emerald-400 font-black text-xs tabular-nums">
+                            <p className="text-emerald-400 font-extrabold text-xs tabular-nums">
                               {formatCurrency(d.value)}
                             </p>
-                            <p className="text-purple-300 font-semibold text-[10px]">
-                              {d.percentage}% of expenses
+                            <p className="text-purple-200/90 font-medium text-[10px]">
+                              {d.percentage}% of outflow
                             </p>
                           </div>
                         );
@@ -230,9 +231,13 @@ export default function DesktopExpenseByCategory({
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={46}
-                    outerRadius={68}
-                    paddingAngle={3}
+                    startAngle={90}
+                    endAngle={-270}
+                    innerRadius="72%"
+                    outerRadius="92%"
+                    paddingAngle={chartData.length > 1 ? 2.5 : 0}
+                    cornerRadius={chartData.length > 1 ? 6 : 0}
+                    stroke="none"
                     cursor="pointer"
                     onClick={(entry: any) => {
                       if (entry?.name) {
@@ -247,10 +252,10 @@ export default function DesktopExpenseByCategory({
                         <Cell
                           key={`cell-${idx}`}
                           fill={entry.color}
-                          stroke={isSelected ? "#230348" : "#ffffff"}
-                          strokeWidth={isSelected ? 3 : 2}
-                          opacity={hasSelection && !isSelected ? 0.35 : 1}
-                          className="transition-all duration-200"
+                          stroke={isSelected ? "#230348" : "none"}
+                          strokeWidth={isSelected ? 2 : 0}
+                          opacity={hasSelection && !isSelected ? 0.3 : 1}
+                          className="transition-all duration-200 outline-none"
                         />
                       );
                     })}
@@ -258,18 +263,28 @@ export default function DesktopExpenseByCategory({
                 </PieChart>
               </ResponsiveContainer>
 
-              {/* Center Donut Label */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-                  {selectedCategory ? "Filtered" : "Total Outflow"}
+              {/* Center Donut Label (Sized to sit cleanly inside inner ring with ample breathing room) */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-10 text-center">
+                <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-[0.1em] leading-none">
+                  {selectedCategory ? "Filtered" : "Outflow"}
                 </span>
-                <span className="text-sm font-black text-slate-900 tracking-tight tabular-nums truncate max-w-[120px]">
-                  {activeCategoryData
+                {(() => {
+                  const displayVal = activeCategoryData
                     ? formatCurrency(activeCategoryData.value)
-                    : formatCurrency(totalExpenses)}
-                </span>
-                <span className="text-[9px] text-[#6C3BFF] font-bold mt-0.5 truncate max-w-[110px]">
-                  {selectedCategory || `${categoryEntries.length} Categories`}
+                    : formatCurrency(totalExpenses);
+                  return (
+                    <span
+                      className={cn(
+                        "font-extrabold text-slate-900 tracking-tight tabular-nums leading-tight mt-1 whitespace-nowrap",
+                        displayVal.length > 13 ? "text-[14px]" : displayVal.length > 11 ? "text-[16px]" : "text-[18px]"
+                      )}
+                    >
+                      {displayVal}
+                    </span>
+                  );
+                })()}
+                <span className="text-[10px] text-[#6C3BFF] font-semibold mt-1.5 px-2 py-0.5 rounded-full bg-purple-50/90 max-w-[132px] truncate">
+                  {selectedCategory || `${categoryEntries.length} ${categoryEntries.length === 1 ? "category" : "categories"}`}
                 </span>
               </div>
             </div>

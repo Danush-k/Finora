@@ -495,31 +495,29 @@ export default function ExpenseAnalyticsView() {
             </p>
 
             {loading ? (
-              <div className="h-64 flex items-center justify-center">
-                <div className="w-32 h-32 rounded-full border-4 border-purple-100 border-t-[#6C3BFF] animate-spin" />
+              <div className="h-[256px] sm:h-[280px] flex items-center justify-center">
+                <div className="w-40 h-40 rounded-full border-[14px] border-slate-100 border-t-[#6C3BFF]/40 animate-spin" />
               </div>
             ) : chartData.length > 0 ? (
-              <div className="relative h-64 w-full flex items-center justify-center">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="relative h-[256px] sm:h-[280px] w-full max-w-[296px] mx-auto flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
                     <Tooltip
+                      wrapperStyle={{ zIndex: 30, outline: "none" }}
                       content={({ active, payload }) => {
                         if (active && payload && payload.length) {
                           const data = payload[0].payload;
                           return (
-                            <div className="rounded-2xl bg-slate-900/95 backdrop-blur-md text-white p-3 text-xs shadow-xl border border-white/10 select-none">
+                            <div className="rounded-2xl bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-2.5 text-xs shadow-xl border border-white/10 select-none">
                               <div className="flex items-center gap-2 mb-1">
-                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: data.color }} />
-                                <span className="font-extrabold text-white">{data.name}</span>
+                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: data.color }} />
+                                <span className="font-bold text-white">{data.name}</span>
                               </div>
                               <p className="text-emerald-400 font-extrabold text-sm tabular-nums">
                                 {formatCurrency(data.value)}
                               </p>
-                              <p className="text-purple-300 font-bold mt-0.5">
-                                Share: {data.percentage}% of expenses
-                              </p>
-                              <p className="text-[10px] text-slate-400 mt-1 italic">
-                                Click to filter below →
+                              <p className="text-purple-200/90 font-medium mt-0.5 text-[11px]">
+                                {data.percentage}% of outflow
                               </p>
                             </div>
                           );
@@ -533,9 +531,13 @@ export default function ExpenseAnalyticsView() {
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={68}
-                      outerRadius={100}
-                      paddingAngle={3}
+                      startAngle={90}
+                      endAngle={-270}
+                      innerRadius="72%"
+                      outerRadius="92%"
+                      paddingAngle={chartData.length > 1 ? 2.5 : 0}
+                      cornerRadius={chartData.length > 1 ? 6 : 0}
+                      stroke="none"
                       cursor="pointer"
                       onClick={(entry: any) => {
                         if (entry?.name) {
@@ -551,10 +553,10 @@ export default function ExpenseAnalyticsView() {
                           <Cell
                             key={`cell-${idx}`}
                             fill={entry.color}
-                            stroke={isSelected ? "#230348" : "#ffffff"}
-                            strokeWidth={isSelected ? 3 : 2}
-                            opacity={hasSelection && !isSelected ? 0.35 : 1}
-                            className="transition-all duration-200"
+                            stroke={isSelected ? "#230348" : "none"}
+                            strokeWidth={isSelected ? 2 : 0}
+                            opacity={hasSelection && !isSelected ? 0.3 : 1}
+                            className="transition-all duration-200 outline-none"
                           />
                         );
                       })}
@@ -562,18 +564,32 @@ export default function ExpenseAnalyticsView() {
                   </PieChart>
                 </ResponsiveContainer>
 
-                {/* Center Badge showing Total Expenses */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    {selectedCategory ? "Selected Category" : "Total Outflow"}
+                {/* Center Badge sized strictly inside inner circle on both phone & desktop */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-10 text-center">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] leading-none">
+                    {selectedCategory ? "Selected" : "Outflow"}
                   </span>
-                  <span className="text-base sm:text-lg font-black text-slate-900 tracking-tight tabular-nums truncate max-w-[150px]">
-                    {selectedCategory
+                  {(() => {
+                    const displayVal = selectedCategory
                       ? formatCurrency(chartData.find((c) => c.name === selectedCategory)?.value || 0)
-                      : formatCurrency(totalExpenses)}
-                  </span>
-                  <span className="text-[9px] text-[#6C3BFF] font-bold mt-0.5">
-                    {selectedCategory || `${activeCategoriesCount} Categories`}
+                      : formatCurrency(totalExpenses);
+                    return (
+                      <span
+                        className={cn(
+                          "font-extrabold text-slate-900 tracking-tight tabular-nums leading-tight mt-1.5 whitespace-nowrap",
+                          displayVal.length > 13
+                            ? "text-[15px] sm:text-[17px]"
+                            : displayVal.length > 11
+                            ? "text-[17px] sm:text-[19px]"
+                            : "text-[19px] sm:text-[21px]"
+                        )}
+                      >
+                        {displayVal}
+                      </span>
+                    );
+                  })()}
+                  <span className="text-[10.5px] text-[#6C3BFF] font-semibold mt-1.5 px-2.5 py-0.5 rounded-full bg-purple-50/90 max-w-[144px] truncate">
+                    {selectedCategory || `${activeCategoriesCount} ${activeCategoriesCount === 1 ? "category" : "categories"}`}
                   </span>
                 </div>
               </div>

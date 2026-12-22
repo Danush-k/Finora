@@ -1142,6 +1142,8 @@ export const firestoreService = {
       target.settledAmount = round2(data.settledAmount ?? target.amount);
       if (data.linkedTransactionId) {
         target.linkedTransactionId = data.linkedTransactionId;
+      }
+      if (data.linkedTransactionDescription !== undefined) {
         target.linkedTransactionDescription = data.linkedTransactionDescription;
       }
       if (data.notes !== undefined) target.notes = data.notes;
@@ -1205,7 +1207,34 @@ export const firestoreService = {
 
   async getDebtLentCandidates(search?: string, limit?: number, transactionType?: string): Promise<Transaction[]> {
     const max = limit && limit > 0 ? limit : 25;
-    let list = await loadAllTransactions();
+    await waitForAuth();
+    const [allTxns, debtSnap] = await Promise.all([
+      loadAllTransactions(),
+      getDocs(collection(db, "debt_lent_records")),
+    ]);
+
+    // Exclude every transaction already linked as origin or repayment on any Debt/Lent record
+    const linkedIds = new Set<string>();
+    for (const d of debtSnap.docs) {
+      const rec = d.data();
+      if (typeof rec.linkedTransactionId === "string" && rec.linkedTransactionId) {
+        linkedIds.add(rec.linkedTransactionId);
+      }
+      if (Array.isArray(rec.linkedTransactionIds)) {
+        for (const lid of rec.linkedTransactionIds) {
+          if (typeof lid === "string" && lid) linkedIds.add(lid);
+        }
+      }
+      if (Array.isArray(rec.installments)) {
+        for (const inst of rec.installments) {
+          if (inst && typeof inst.linkedTransactionId === "string" && inst.linkedTransactionId) {
+            linkedIds.add(inst.linkedTransactionId);
+          }
+        }
+      }
+    }
+
+    let list = allTxns.filter((t) => !linkedIds.has(t.id));
     if (transactionType) {
       list = list.filter((t) => t.transactionType === transactionType);
     }

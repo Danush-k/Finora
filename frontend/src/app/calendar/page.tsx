@@ -13,7 +13,7 @@ export default function CalendarPage() {
       {/* ========================================================= */}
       {/* 1. DEDICATED MOBILE CALENDAR (< md)                       */}
       {/* ========================================================= */}
-      <Suspense fallback={<div className="p-4 space-y-4"><div className="h-20 bg-slate-100 rounded-2xl animate-pulse" /><div className="h-64 bg-slate-100 rounded-2xl animate-pulse" /></div>}>
+      <Suspense fallback={<CalendarSkeleton />}>
         <MobileCalendarView />
       </Suspense>
 

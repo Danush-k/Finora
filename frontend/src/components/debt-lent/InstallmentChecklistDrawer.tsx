@@ -14,10 +14,11 @@ import {
   Search,
   Trash2,
   ExternalLink,
-  Pencil,
   CheckCircle,
   AlertTriangle,
   CreditCard,
+  Banknote,
+  Landmark,
 } from "lucide-react";
 
 interface InstallmentChecklistDrawerProps {
@@ -60,6 +61,7 @@ export default function InstallmentChecklistDrawer({
   }, [record]);
 
   const [mappingSession, setMappingSession] = useState<MappingSession | null>(null);
+  const [paymentMode, setPaymentMode] = useState<"BANK" | "CASH">("BANK");
   const [txnSearch, setTxnSearch] = useState("");
   const [candidates, setCandidates] = useState<Transaction[]>([]);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
@@ -81,21 +83,26 @@ export default function InstallmentChecklistDrawer({
   }, [record?.id, record?.description]);
 
   useEffect(() => {
-    if (!mappingSession) return;
+    if (!mappingSession || paymentMode !== "BANK") return;
     const fetchCandidates = async () => {
       try {
         setLoadingCandidates(true);
-        const res = await api.getDebtLentCandidates(txnSearch.trim() || undefined, 20);
-        setCandidates(res);
+        const res = await api.getDebtLentCandidates(txnSearch.trim() || undefined, 25);
+        // Defensive client-side filter for any IDs linked on the active record
+        const localLinked = new Set<string>();
+        if (record?.linkedTransactionId) localLinked.add(record.linkedTransactionId);
+        (record?.linkedTransactionIds || []).forEach((id) => id && localLinked.add(id));
+        (record?.installments || []).forEach((i) => i.linkedTransactionId && localLinked.add(i.linkedTransactionId));
+        setCandidates(res.filter((t) => !localLinked.has(t.id)));
       } catch (e) {
         console.error("Failed to load candidate transactions", e);
       } finally {
         setLoadingCandidates(false);
       }
     };
-    const debounce = setTimeout(fetchCandidates, 250);
+    const debounce = setTimeout(fetchCandidates, 220);
     return () => clearTimeout(debounce);
-  }, [mappingSession, txnSearch]);
+  }, [mappingSession, paymentMode, txnSearch, record]);
 
   if (!record || !mounted) return null;
 
@@ -139,17 +146,21 @@ export default function InstallmentChecklistDrawer({
   };
 
   const handleToggle = async (inst: RepaymentInstallment) => {
+    // Clicking an unchecked circle opens the repayment sheet so user records Bank vs Cash, amount & note
+    if (!inst.settled) {
+      openMapping(inst.amount, inst.title, inst);
+      return;
+    }
+    // Clicking a checked circle unchecks it
     try {
       setBusy(true);
-      const nextSettled = !inst.settled;
       const updated = await api.toggleInstallment(record.id, inst.id, {
-        settled: nextSettled,
-        settledAmount: nextSettled ? inst.amount : 0,
-        settledDate: nextSettled ? new Date().toISOString() : undefined,
+        settled: false,
+        settledAmount: 0,
       });
       onRecordUpdated(updated);
     } catch (e) {
-      console.error("Failed to toggle installment", e);
+      console.error("Failed to uncheck installment", e);
     } finally {
       setBusy(false);
     }
@@ -157,6 +168,7 @@ export default function InstallmentChecklistDrawer({
 
   const openMapping = (targetAmount: number, title: string, installment?: RepaymentInstallment) => {
     setMappingSession({ installment, targetAmount, title });
+    setPaymentMode("BANK");
     setSelectedTxn(null);
     setAppliedAmount(targetAmount > 0 ? targetAmount.toString() : "");
     setTxnSearch(targetAmount > 0 ? targetAmount.toString() : "");
@@ -169,26 +181,30 @@ export default function InstallmentChecklistDrawer({
 
   const handleConfirmMapping = async () => {
     if (!mappingSession) return;
-    const appliedNum = parseFloat(appliedAmount) || (selectedTxn ? selectedTxn.amount : 0);
+    const appliedNum = parseFloat(appliedAmount) || (paymentMode === "BANK" && selectedTxn ? selectedTxn.amount : 0);
     if (appliedNum <= 0) return;
 
     try {
       setBusy(true);
       const targetNum = mappingSession.targetAmount;
       const remainingAfter = Math.max(0, targetNum - appliedNum);
-      const txnDesc = selectedTxn
-        ? `${selectedTxn.bank || "Bank"} - ${selectedTxn.merchant || selectedTxn.description} (${formatCurrency(appliedNum)})`
+      const isCash = paymentMode === "CASH";
+      const txnDesc = isCash
+        ? "Cash"
+        : selectedTxn
+        ? `${selectedTxn.bank || "Bank"} - ${selectedTxn.merchant || selectedTxn.description}`
         : undefined;
+      const finalNote = repaymentNotes.trim() || (isCash ? "Paid in cash" : undefined);
 
       let updatedRecord: DebtLentRecord;
       if (mappingSession.installment) {
         updatedRecord = await api.toggleInstallment(record.id, mappingSession.installment.id, {
           settled: true,
           settledAmount: appliedNum,
-          settledDate: selectedTxn?.transactionDate || new Date().toISOString(),
-          linkedTransactionId: selectedTxn?.id,
+          settledDate: !isCash && selectedTxn?.transactionDate ? selectedTxn.transactionDate : new Date().toISOString(),
+          linkedTransactionId: isCash ? undefined : selectedTxn?.id,
           linkedTransactionDescription: txnDesc,
-          notes: repaymentNotes.trim() || undefined,
+          notes: finalNote,
         });
         if (appliedNum < targetNum && autoCreateRemainingStep && remainingAfter > 0) {
           updatedRecord = await api.addInstallment(record.id, {
@@ -204,9 +220,9 @@ export default function InstallmentChecklistDrawer({
         updatedRecord = await api.recordQuickRepayment(
           record.id,
           appliedNum,
-          selectedTxn?.id,
+          isCash ? undefined : selectedTxn?.id,
           txnDesc,
-          repaymentNotes.trim() || undefined
+          finalNote
         );
       }
 
@@ -331,7 +347,7 @@ export default function InstallmentChecklistDrawer({
         </div>
 
         {/* Scrollable Content */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)] space-y-5">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)] space-y-5">
           {/* 1. Calm Hero Balance + One Action */}
           <div className="space-y-3.5">
             <div className="flex items-baseline justify-between gap-4">
@@ -381,16 +397,16 @@ export default function InstallmentChecklistDrawer({
             )}
           </div>
 
-          {/* 2. Only Meaningful Details (subtle hairlines) */}
-          <div className="divide-y divide-slate-100/90 border-t border-slate-100/90 text-xs">
+          {/* 2. Only Meaningful Details (subtle hairlines, zero right-edge clipping) */}
+          <div className="divide-y divide-slate-100/90 border-t border-slate-100/90 text-xs min-w-0">
             {cleanLinkedDesc && (
-              <div className="py-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="py-3 flex items-center justify-between gap-3 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span className="font-medium text-slate-700 truncate">{cleanLinkedDesc}</span>
                 </div>
                 {record.linkedTransactionAmount !== undefined && (
-                  <span className="font-semibold text-slate-900 tabular-nums shrink-0">
+                  <span className="font-semibold text-slate-900 tabular-nums shrink-0 whitespace-nowrap">
                     {formatCurrency(record.linkedTransactionAmount)}
                   </span>
                 )}
@@ -398,13 +414,17 @@ export default function InstallmentChecklistDrawer({
             )}
 
             {record.amountDifferenceReason && (
-              <div className="py-3 flex items-center justify-between gap-3">
-                <span className="text-slate-400">Adjustment</span>
-                <span className="font-medium text-amber-700 text-right">{record.amountDifferenceReason}</span>
+              <div className="py-3 space-y-1.5 min-w-0">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                  Adjustment
+                </span>
+                <p className="text-xs font-medium text-amber-900 bg-amber-50/80 border border-amber-200/70 rounded-xl px-3 py-2 leading-relaxed break-words whitespace-normal">
+                  {record.amountDifferenceReason}
+                </p>
               </div>
             )}
 
-            <div className="py-3">
+            <div className="py-3 min-w-0">
               {editingNote ? (
                 <div className="space-y-2">
                   <textarea
@@ -433,19 +453,28 @@ export default function InstallmentChecklistDrawer({
                   </div>
                 </div>
               ) : (
-                <div className="flex items-start justify-between gap-3">
-                  <p className={`text-xs leading-relaxed ${cleanNote ? "text-slate-700" : "text-slate-400"}`}>
-                    {cleanNote || "No note"}
-                  </p>
+                <div className="flex items-start justify-between gap-3 min-w-0">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                      Note
+                    </span>
+                    <p
+                      className={`text-xs leading-relaxed break-words whitespace-normal ${
+                        cleanNote ? "text-slate-700 font-medium" : "text-slate-400"
+                      }`}
+                    >
+                      {cleanNote || "No note added"}
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setNoteDraft(cleanNote);
                       setEditingNote(true);
                     }}
-                    className="text-[11px] font-semibold text-[#6C3BFF] hover:text-[#5228E0] shrink-0 cursor-pointer"
+                    className="text-[11px] font-semibold text-[#6C3BFF] hover:text-[#5228E0] shrink-0 whitespace-nowrap pt-0.5 cursor-pointer"
                   >
-                    {cleanNote ? "Edit" : "Add note"}
+                    {cleanNote ? "Edit" : "Add"}
                   </button>
                 </div>
               )}
@@ -458,7 +487,7 @@ export default function InstallmentChecklistDrawer({
               No repayments yet
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <div className="flex items-center justify-between px-0.5">
                 <h4 className="text-[11px] font-semibold text-slate-400">
                   Repayments · {clearedCount}/{installments.length}
@@ -467,17 +496,31 @@ export default function InstallmentChecklistDrawer({
               <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 overflow-hidden">
                 {installments.map((inst) => {
                   const isOverdue = !inst.settled && inst.dueDate && new Date(inst.dueDate) < new Date();
+                  const isCash =
+                    inst.settled &&
+                    (inst.linkedTransactionDescription?.toLowerCase() === "cash" ||
+                      (!inst.linkedTransactionId && /cash/i.test(inst.notes || "")));
+                  const instLinkedLabel =
+                    inst.linkedTransactionDescription && inst.linkedTransactionDescription.toLowerCase() !== "cash"
+                      ? inst.linkedTransactionDescription.replace(/\s*\(₹[\d,]+(?:\.\d{1,2})?\)\s*$/, "").trim()
+                      : "";
+                  const instNote =
+                    inst.notes && !(isCash && /^paid in cash$/i.test(inst.notes.trim()))
+                      ? inst.notes.trim()
+                      : "";
+
                   return (
                     <div
                       key={inst.id}
-                      className="px-3.5 py-3 flex items-center justify-between gap-3 bg-white hover:bg-slate-50/70 transition-colors"
+                      className="px-3.5 py-3 flex items-start justify-between gap-2.5 bg-white hover:bg-slate-50/70 transition-colors min-w-0"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         <button
                           type="button"
                           onClick={() => handleToggle(inst)}
                           disabled={busy}
-                          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                          title={inst.settled ? "Mark unpaid" : "Record repayment"}
+                          className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                             inst.settled
                               ? "bg-emerald-500 text-white"
                               : "border-2 border-slate-300 hover:border-[#6C3BFF] bg-white"
@@ -486,8 +529,8 @@ export default function InstallmentChecklistDrawer({
                           {inst.settled && <Check className="w-3 h-3 stroke-[3]" />}
                         </button>
 
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <span
                               className={`text-xs font-semibold truncate ${
                                 inst.settled ? "line-through text-slate-400" : "text-slate-900"
@@ -499,19 +542,34 @@ export default function InstallmentChecklistDrawer({
                               <span className="text-[10px] font-bold text-rose-600 shrink-0">Overdue</span>
                             )}
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
                             <Calendar className="w-3 h-3 shrink-0" />
                             <span>{inst.dueDate ? inst.dueDate.split("T")[0] : "Flexible"}</span>
                             {inst.settled && inst.settledDate && (
-                              <span className="text-emerald-600">· Paid {inst.settledDate.split("T")[0]}</span>
+                              <span className="text-emerald-600 font-medium">
+                                · Paid {inst.settledDate.split("T")[0]}
+                              </span>
+                            )}
+                            {isCash && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.2 rounded-md">
+                                <Banknote className="w-2.5 h-2.5" />
+                                Cash
+                              </span>
                             )}
                           </div>
+                          {(instLinkedLabel || instNote) && (
+                            <p className="text-[11px] text-slate-500 mt-1 break-words leading-snug">
+                              {instLinkedLabel && <span className="font-medium text-slate-600">{instLinkedLabel}</span>}
+                              {instLinkedLabel && instNote && <span className="text-slate-300 mx-1">·</span>}
+                              {instNote && <span>{instNote}</span>}
+                            </p>
+                          )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
                         <span
-                          className={`text-xs font-bold tabular-nums ${
+                          className={`text-xs font-bold tabular-nums whitespace-nowrap ${
                             inst.settled ? "text-slate-400 line-through" : "text-slate-900"
                           }`}
                         >
@@ -524,7 +582,7 @@ export default function InstallmentChecklistDrawer({
                             onClick={() => openMapping(inst.amount, inst.title, inst)}
                             className="text-[11px] font-semibold text-[#6C3BFF] hover:bg-indigo-50 px-2 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                           >
-                            Link
+                            Pay
                           </button>
                         )}
 
@@ -545,23 +603,56 @@ export default function InstallmentChecklistDrawer({
           )}
         </div>
 
-        {/* Clean Repayment Entry / Bank Link Overlay */}
+        {/* Clean Repayment Entry / Bank Link / Cash Overlay */}
         {mappingSession && (
           <div className="absolute inset-0 z-50 bg-white flex flex-col">
             <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">Record Repayment</h4>
-                <p className="text-[11px] text-slate-500">Enter an amount or pick a matching bank transaction</p>
+              <div className="min-w-0">
+                <h4 className="text-sm font-bold text-slate-900 truncate">Record Repayment</h4>
+                <p className="text-[11px] text-slate-500 truncate">{mappingSession.title}</p>
               </div>
               <button
                 onClick={() => setMappingSession(null)}
-                className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-4 space-y-4">
+              {/* Payment Method Segmented Toggle: Bank Transfer | Cash */}
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/70">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaymentMode("BANK");
+                  }}
+                  className={`h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    paymentMode === "BANK"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  <Landmark className="w-3.5 h-3.5" />
+                  <span>Bank Transfer</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaymentMode("CASH");
+                    setSelectedTxn(null);
+                  }}
+                  className={`h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    paymentMode === "CASH"
+                      ? "bg-white text-emerald-700 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  <Banknote className="w-3.5 h-3.5" />
+                  <span>Cash</span>
+                </button>
+              </div>
+
               {/* Amount Input */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
@@ -587,74 +678,87 @@ export default function InstallmentChecklistDrawer({
                 </p>
               </div>
 
-              {/* Optional Bank Transaction Link */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                    Link Bank Transaction (optional)
-                  </label>
-                  {selectedTxn && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTxn(null)}
-                      className="text-[11px] font-semibold text-rose-500 cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
+              {/* Bank Transaction Link (only in Bank Transfer mode) */}
+              {paymentMode === "BANK" ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                      Link Unlinked Bank Txn (optional)
+                    </label>
+                    {selectedTxn && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTxn(null)}
+                        className="text-[11px] font-semibold text-rose-500 cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
 
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search amount, name, or bank..."
-                    value={txnSearch}
-                    onChange={(e) => setTxnSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#6C3BFF]"
-                  />
-                </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search amount, name, or bank..."
+                      value={txnSearch}
+                      onChange={(e) => setTxnSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#6C3BFF]"
+                    />
+                  </div>
 
-                <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
-                  {loadingCandidates ? (
-                    <div className="p-4 text-center text-xs text-slate-400">Searching...</div>
-                  ) : candidates.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-slate-400">
-                      No matching bank transactions — you can still confirm as cash/manual.
-                    </div>
-                  ) : (
-                    candidates.map((t) => {
-                      const isPicked = selectedTxn?.id === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedTxn(t);
-                            setAppliedAmount(t.amount.toString());
-                          }}
-                          className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
-                            isPicked ? "bg-indigo-50" : "hover:bg-slate-50"
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <p className="font-semibold text-slate-900 truncate">
-                              {t.merchant || t.description}
-                            </p>
-                            <p className="text-[10px] text-slate-400">
-                              {t.transactionDate?.split("T")[0]} · {t.bank || "Bank"} {t.accountNumber ? `••${t.accountNumber.slice(-4)}` : ""}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="font-bold text-slate-900 tabular-nums">{formatCurrency(t.amount)}</span>
-                            {isPicked && <CheckCircle className="w-4 h-4 text-[#6C3BFF]" />}
-                          </div>
-                        </button>
-                      );
-                    })
-                  )}
+                  <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
+                    {loadingCandidates ? (
+                      <div className="p-4 text-center text-xs text-slate-400">Searching...</div>
+                    ) : candidates.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-slate-400">
+                        No unlinked transactions found. You can still confirm or switch to Cash.
+                      </div>
+                    ) : (
+                      candidates.map((t) => {
+                        const isPicked = selectedTxn?.id === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedTxn(t);
+                              setAppliedAmount(t.amount.toString());
+                            }}
+                            className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
+                              isPicked ? "bg-indigo-50" : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900 truncate">
+                                {t.merchant || t.description}
+                              </p>
+                              <p className="text-[10px] text-slate-400">
+                                {t.transactionDate?.split("T")[0]} · {t.bank || "Bank"}{" "}
+                                {t.accountNumber ? `••${t.accountNumber.slice(-4)}` : ""}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="font-bold text-slate-900 tabular-nums">{formatCurrency(t.amount)}</span>
+                              {isPicked && <CheckCircle className="w-4 h-4 text-[#6C3BFF]" />}
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/70 flex items-start gap-2.5">
+                  <Banknote className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div className="text-xs text-emerald-900 leading-relaxed">
+                    <p className="font-semibold">Recorded as Cash payment</p>
+                    <p className="text-[11px] text-emerald-700/90 mt-0.5">
+                      No bank alert linked. Marked with a Cash tag in repayment history.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Partial payment helper */}
               {mappingSession.installment && activeAppliedNum > 0 && activeAppliedNum < activeTargetNum && (
@@ -686,14 +790,18 @@ export default function InstallmentChecklistDrawer({
               {/* Optional note */}
               <input
                 type="text"
-                placeholder="Note (optional, e.g. GPay from HDFC)"
+                placeholder={
+                  paymentMode === "CASH"
+                    ? "Note (optional, e.g. Handed over at college)"
+                    : "Note (optional, e.g. GPay from HDFC)"
+                }
                 value={repaymentNotes}
                 onChange={(e) => setRepaymentNotes(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#6C3BFF]"
               />
 
-              {selectedTxn && (
-                <p className="text-[11px] text-emerald-700 flex items-center gap-1.5">
+              {paymentMode === "BANK" && selectedTxn && (
+                <p className="text-[11px] text-emerald-700 flex items-center gap-1.5 break-words">
                   <CreditCard className="w-3.5 h-3.5 shrink-0" />
                   <span>Linked to {selectedTxn.merchant || selectedTxn.bank} ({formatCurrency(selectedTxn.amount)})</span>
                 </p>
@@ -714,7 +822,11 @@ export default function InstallmentChecklistDrawer({
                 onClick={handleConfirmMapping}
                 className="btn-primary flex-1 h-11 rounded-2xl text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50"
               >
-                {busy ? "Saving..." : `Confirm ${formatCurrency(activeAppliedNum)}`}
+                {busy
+                  ? "Saving..."
+                  : paymentMode === "CASH"
+                  ? `Record Cash ${formatCurrency(activeAppliedNum)}`
+                  : `Confirm ${formatCurrency(activeAppliedNum)}`}
               </button>
             </div>
           </div>
