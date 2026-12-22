@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   PieChart as PieChartIcon,
@@ -16,7 +16,6 @@ import {
   Pie,
   Cell,
   ResponsiveContainer,
-  Tooltip,
 } from "recharts";
 import { formatCurrency, cn } from "@/lib/utils";
 import { getCategoryTheme } from "@/lib/category-theme";
@@ -50,6 +49,8 @@ export default function DesktopExpenseByCategory({
   onOpenBudgetModal,
   transactions = [],
 }: DesktopExpenseByCategoryProps) {
+  const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
+
   // Compute counts per category from transactions
   const countsMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -74,11 +75,14 @@ export default function DesktopExpenseByCategory({
   const chartData = useMemo(() => {
     return categoryEntries.map(([cat, amt]) => {
       const theme = getCategoryTheme(cat);
-      const pct = Math.round((amt / safeTotal) * 100);
+      const exactPct = (amt / safeTotal) * 100;
+      const pct = Math.round(exactPct);
+      const pctLabel = exactPct > 0 && exactPct < 10 ? exactPct.toFixed(1) : `${pct}`;
       return {
         name: cat,
         value: amt,
         percentage: pct,
+        pctLabel,
         color: theme.hexColor,
         slug: categoryToSlug(cat),
       };
@@ -89,6 +93,12 @@ export default function DesktopExpenseByCategory({
     if (!selectedCategory) return null;
     return chartData.find((c) => c.name === selectedCategory) || null;
   }, [selectedCategory, chartData]);
+
+  const focusCategoryName = hoveredCategory || selectedCategory;
+  const focusCategoryData = useMemo(() => {
+    if (!focusCategoryName) return null;
+    return chartData.find((c) => c.name === focusCategoryName) || null;
+  }, [focusCategoryName, chartData]);
 
   return (
     <div
@@ -199,32 +209,12 @@ export default function DesktopExpenseByCategory({
         {/* ========================================================= */}
         {chartData.length > 0 && (
           <div className="mb-4 pt-1 pb-3 border-b border-slate-100">
-            <div className="relative h-[244px] w-full max-w-[276px] mx-auto flex items-center justify-center">
+            <div
+              className="relative h-[244px] w-full max-w-[276px] mx-auto flex items-center justify-center"
+              onMouseLeave={() => setHoveredCategory(null)}
+            >
               <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <PieChart>
-                  <Tooltip
-                    wrapperStyle={{ zIndex: 30, outline: "none" }}
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0].payload;
-                        return (
-                          <div className="rounded-xl bg-slate-900/95 backdrop-blur-md text-white px-3 py-2 text-xs shadow-xl border border-white/10 select-none">
-                            <div className="flex items-center gap-1.5 mb-0.5">
-                              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
-                              <span className="font-bold text-white">{d.name}</span>
-                            </div>
-                            <p className="text-emerald-400 font-extrabold text-xs tabular-nums">
-                              {formatCurrency(d.value)}
-                            </p>
-                            <p className="text-purple-200/90 font-medium text-[10px]">
-                              {d.percentage}% of outflow
-                            </p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
                   <Pie
                     data={chartData}
                     dataKey="value"
@@ -239,6 +229,11 @@ export default function DesktopExpenseByCategory({
                     cornerRadius={chartData.length > 1 ? 6 : 0}
                     stroke="none"
                     cursor="pointer"
+                    isAnimationActive={true}
+                    onMouseEnter={(entry: any) => {
+                      if (entry?.name) setHoveredCategory(entry.name);
+                    }}
+                    onMouseLeave={() => setHoveredCategory(null)}
                     onClick={(entry: any) => {
                       if (entry?.name) {
                         onSelectCategory(selectedCategory === entry.name ? null : entry.name);
@@ -246,16 +241,18 @@ export default function DesktopExpenseByCategory({
                     }}
                   >
                     {chartData.map((entry, idx) => {
+                      const isFocused = focusCategoryName === entry.name;
+                      const hasFocus = Boolean(focusCategoryName);
                       const isSelected = selectedCategory === entry.name;
-                      const hasSelection = Boolean(selectedCategory);
                       return (
                         <Cell
                           key={`cell-${idx}`}
                           fill={entry.color}
                           stroke={isSelected ? "#230348" : "none"}
                           strokeWidth={isSelected ? 2 : 0}
-                          opacity={hasSelection && !isSelected ? 0.3 : 1}
-                          className="transition-all duration-200 outline-none"
+                          opacity={hasFocus && !isFocused ? 0.25 : 1}
+                          className="transition-opacity duration-200 outline-none cursor-pointer"
+                          style={{ outline: "none" }}
                         />
                       );
                     })}
@@ -263,29 +260,65 @@ export default function DesktopExpenseByCategory({
                 </PieChart>
               </ResponsiveContainer>
 
-              {/* Center Donut Label (Sized to sit cleanly inside inner ring with ample breathing room) */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-10 text-center">
-                <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-[0.1em] leading-none">
-                  {selectedCategory ? "Filtered" : "Outflow"}
-                </span>
-                {(() => {
-                  const displayVal = activeCategoryData
-                    ? formatCurrency(activeCategoryData.value)
-                    : formatCurrency(totalExpenses);
-                  return (
+              {/* Dynamic Center Readout (updates smoothly on slice hover — zero overlapping tooltip box!) */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-10 text-center transition-all duration-200">
+                {focusCategoryData ? (
+                  <>
+                    <div className="flex items-center justify-center gap-1.5 max-w-[146px]">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: focusCategoryData.color }}
+                      />
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.06em] truncate leading-none">
+                        {focusCategoryData.name}
+                      </span>
+                    </div>
+                    {(() => {
+                      const displayVal = formatCurrency(focusCategoryData.value);
+                      return (
+                        <span
+                          className={cn(
+                            "font-extrabold text-slate-900 tracking-tight tabular-nums leading-tight mt-1.5 whitespace-nowrap",
+                            displayVal.length > 13 ? "text-[14px]" : displayVal.length > 11 ? "text-[16px]" : "text-[18px]"
+                          )}
+                        >
+                          {displayVal}
+                        </span>
+                      );
+                    })()}
                     <span
-                      className={cn(
-                        "font-extrabold text-slate-900 tracking-tight tabular-nums leading-tight mt-1 whitespace-nowrap",
-                        displayVal.length > 13 ? "text-[14px]" : displayVal.length > 11 ? "text-[16px]" : "text-[18px]"
-                      )}
+                      className="text-[10px] font-semibold mt-1.5 px-2.5 py-0.5 rounded-full tabular-nums"
+                      style={{
+                        color: focusCategoryData.color,
+                        backgroundColor: `${focusCategoryData.color}18`,
+                      }}
                     >
-                      {displayVal}
+                      {focusCategoryData.pctLabel}% of outflow
                     </span>
-                  );
-                })()}
-                <span className="text-[10px] text-[#6C3BFF] font-semibold mt-1.5 px-2 py-0.5 rounded-full bg-purple-50/90 max-w-[132px] truncate">
-                  {selectedCategory || `${categoryEntries.length} ${categoryEntries.length === 1 ? "category" : "categories"}`}
-                </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-[0.1em] leading-none">
+                      Outflow
+                    </span>
+                    {(() => {
+                      const displayVal = formatCurrency(totalExpenses);
+                      return (
+                        <span
+                          className={cn(
+                            "font-extrabold text-slate-900 tracking-tight tabular-nums leading-tight mt-1.5 whitespace-nowrap",
+                            displayVal.length > 13 ? "text-[14px]" : displayVal.length > 11 ? "text-[16px]" : "text-[18px]"
+                          )}
+                        >
+                          {displayVal}
+                        </span>
+                      );
+                    })()}
+                    <span className="text-[10px] text-[#6C3BFF] font-semibold mt-1.5 px-2.5 py-0.5 rounded-full bg-purple-50/90 max-w-[132px] truncate">
+                      {categoryEntries.length} {categoryEntries.length === 1 ? "category" : "categories"}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -332,11 +365,15 @@ export default function DesktopExpenseByCategory({
               return (
                 <div
                   key={cat}
+                  onMouseEnter={() => setHoveredCategory(cat)}
+                  onMouseLeave={() => setHoveredCategory(null)}
                   onClick={() => onSelectCategory(isSelected ? null : cat)}
                   className={cn(
                     "p-2.5 rounded-2xl transition-all cursor-pointer group space-y-1.5 border",
                     isSelected
                       ? "bg-purple-50/90 border-purple-300 shadow-2xs ring-1 ring-purple-300"
+                      : hoveredCategory === cat
+                      ? "bg-slate-50 border-slate-200/80"
                       : "hover:bg-slate-50/80 border-transparent"
                   )}
                 >

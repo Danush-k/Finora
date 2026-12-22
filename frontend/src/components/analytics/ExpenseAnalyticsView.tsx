@@ -29,7 +29,6 @@ import {
   Pie,
   Cell,
   ResponsiveContainer,
-  Tooltip,
 } from "recharts";
 import { api } from "@/lib/api";
 import { DashboardSummary, MonthlyChartData, Transaction } from "@/types";
@@ -79,6 +78,7 @@ export default function ExpenseAnalyticsView() {
 
   // Category selection & Filter states
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortBy, setSortBy] = useState<SortOption>("highest");
   const [txnSearch, setTxnSearch] = useState<string>("");
@@ -232,17 +232,27 @@ export default function ExpenseAnalyticsView() {
 
   // Chart dataset for Donut Chart
   const chartData = useMemo(() => {
+    const safeTotal = totalExpenses || 1;
     return categoryData.map((c) => {
       const theme = getCategoryTheme(c.category);
+      const exactPct = (c.totalSpent / safeTotal) * 100;
+      const pctLabel = exactPct > 0 && exactPct < 10 ? exactPct.toFixed(1) : `${Math.round(exactPct)}`;
       return {
         name: c.category,
         value: c.totalSpent,
         percentage: c.percentage,
+        pctLabel,
         color: theme.hexColor,
         slug: c.slug,
       };
     });
-  }, [categoryData]);
+  }, [categoryData, totalExpenses]);
+
+  const focusCategoryName = hoveredCategory || selectedCategory;
+  const focusCategoryData = useMemo(() => {
+    if (!focusCategoryName) return null;
+    return chartData.find((c) => c.name === focusCategoryName) || null;
+  }, [focusCategoryName, chartData]);
 
   // Filtered transactions for the dedicated bottom breakdown
   const categoryTransactions = useMemo(() => {
@@ -499,32 +509,12 @@ export default function ExpenseAnalyticsView() {
                 <div className="w-40 h-40 rounded-full border-[14px] border-slate-100 border-t-[#6C3BFF]/40 animate-spin" />
               </div>
             ) : chartData.length > 0 ? (
-              <div className="relative h-[256px] sm:h-[280px] w-full max-w-[296px] mx-auto flex items-center justify-center">
+              <div
+                className="relative h-[256px] sm:h-[280px] w-full max-w-[296px] mx-auto flex items-center justify-center"
+                onMouseLeave={() => setHoveredCategory(null)}
+              >
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
-                    <Tooltip
-                      wrapperStyle={{ zIndex: 30, outline: "none" }}
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const data = payload[0].payload;
-                          return (
-                            <div className="rounded-2xl bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-2.5 text-xs shadow-xl border border-white/10 select-none">
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: data.color }} />
-                                <span className="font-bold text-white">{data.name}</span>
-                              </div>
-                              <p className="text-emerald-400 font-extrabold text-sm tabular-nums">
-                                {formatCurrency(data.value)}
-                              </p>
-                              <p className="text-purple-200/90 font-medium mt-0.5 text-[11px]">
-                                {data.percentage}% of outflow
-                              </p>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
                     <Pie
                       data={chartData}
                       dataKey="value"
@@ -539,6 +529,10 @@ export default function ExpenseAnalyticsView() {
                       cornerRadius={chartData.length > 1 ? 6 : 0}
                       stroke="none"
                       cursor="pointer"
+                      onMouseEnter={(entry: any) => {
+                        if (entry?.name) setHoveredCategory(entry.name);
+                      }}
+                      onMouseLeave={() => setHoveredCategory(null)}
                       onClick={(entry: any) => {
                         if (entry?.name) {
                           setSelectedCategory((prev) => (prev === entry.name ? null : entry.name));
@@ -547,16 +541,18 @@ export default function ExpenseAnalyticsView() {
                       }}
                     >
                       {chartData.map((entry, idx) => {
+                        const isFocused = focusCategoryName === entry.name;
+                        const hasFocus = Boolean(focusCategoryName);
                         const isSelected = selectedCategory === entry.name;
-                        const hasSelection = Boolean(selectedCategory);
                         return (
                           <Cell
                             key={`cell-${idx}`}
                             fill={entry.color}
                             stroke={isSelected ? "#230348" : "none"}
                             strokeWidth={isSelected ? 2 : 0}
-                            opacity={hasSelection && !isSelected ? 0.3 : 1}
-                            className="transition-all duration-200 outline-none"
+                            opacity={hasFocus && !isFocused ? 0.25 : 1}
+                            className="transition-opacity duration-200 outline-none cursor-pointer"
+                            style={{ outline: "none" }}
                           />
                         );
                       })}
@@ -564,33 +560,73 @@ export default function ExpenseAnalyticsView() {
                   </PieChart>
                 </ResponsiveContainer>
 
-                {/* Center Badge sized strictly inside inner circle on both phone & desktop */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-10 text-center">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] leading-none">
-                    {selectedCategory ? "Selected" : "Outflow"}
-                  </span>
-                  {(() => {
-                    const displayVal = selectedCategory
-                      ? formatCurrency(chartData.find((c) => c.name === selectedCategory)?.value || 0)
-                      : formatCurrency(totalExpenses);
-                    return (
+                {/* Dynamic Center Readout (updates smoothly on hover — zero blocking tooltip!) */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-10 text-center transition-all duration-200">
+                  {focusCategoryData ? (
+                    <>
+                      <div className="flex items-center justify-center gap-1.5 max-w-[160px]">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: focusCategoryData.color }}
+                        />
+                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.06em] truncate leading-none">
+                          {focusCategoryData.name}
+                        </span>
+                      </div>
+                      {(() => {
+                        const displayVal = formatCurrency(focusCategoryData.value);
+                        return (
+                          <span
+                            className={cn(
+                              "font-extrabold text-slate-900 tracking-tight tabular-nums leading-tight mt-1.5 whitespace-nowrap",
+                              displayVal.length > 13
+                                ? "text-[15px] sm:text-[17px]"
+                                : displayVal.length > 11
+                                ? "text-[17px] sm:text-[19px]"
+                                : "text-[19px] sm:text-[21px]"
+                            )}
+                          >
+                            {displayVal}
+                          </span>
+                        );
+                      })()}
                       <span
-                        className={cn(
-                          "font-extrabold text-slate-900 tracking-tight tabular-nums leading-tight mt-1.5 whitespace-nowrap",
-                          displayVal.length > 13
-                            ? "text-[15px] sm:text-[17px]"
-                            : displayVal.length > 11
-                            ? "text-[17px] sm:text-[19px]"
-                            : "text-[19px] sm:text-[21px]"
-                        )}
+                        className="text-[10.5px] font-semibold mt-1.5 px-2.5 py-0.5 rounded-full tabular-nums"
+                        style={{
+                          color: focusCategoryData.color,
+                          backgroundColor: `${focusCategoryData.color}18`,
+                        }}
                       >
-                        {displayVal}
+                        {focusCategoryData.pctLabel}% of outflow
                       </span>
-                    );
-                  })()}
-                  <span className="text-[10.5px] text-[#6C3BFF] font-semibold mt-1.5 px-2.5 py-0.5 rounded-full bg-purple-50/90 max-w-[144px] truncate">
-                    {selectedCategory || `${activeCategoriesCount} ${activeCategoriesCount === 1 ? "category" : "categories"}`}
-                  </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] leading-none">
+                        Outflow
+                      </span>
+                      {(() => {
+                        const displayVal = formatCurrency(totalExpenses);
+                        return (
+                          <span
+                            className={cn(
+                              "font-extrabold text-slate-900 tracking-tight tabular-nums leading-tight mt-1.5 whitespace-nowrap",
+                              displayVal.length > 13
+                                ? "text-[15px] sm:text-[17px]"
+                                : displayVal.length > 11
+                                ? "text-[17px] sm:text-[19px]"
+                                : "text-[19px] sm:text-[21px]"
+                            )}
+                          >
+                            {displayVal}
+                          </span>
+                        );
+                      })()}
+                      <span className="text-[10.5px] text-[#6C3BFF] font-semibold mt-1.5 px-2.5 py-0.5 rounded-full bg-purple-50/90 max-w-[144px] truncate">
+                        {activeCategoriesCount} {activeCategoriesCount === 1 ? "category" : "categories"}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
             ) : (
@@ -609,6 +645,8 @@ export default function ExpenseAnalyticsView() {
                 <button
                   key={item.name}
                   type="button"
+                  onMouseEnter={() => setHoveredCategory(item.name)}
+                  onMouseLeave={() => setHoveredCategory(null)}
                   onClick={() => {
                     setSelectedCategory((prev) => (prev === item.name ? null : item.name));
                     setCurrentPage(1);
