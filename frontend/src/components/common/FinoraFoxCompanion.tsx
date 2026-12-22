@@ -77,7 +77,7 @@ export default function FinoraFoxCompanion({
       {/* ========================================================= */}
       {/* FLOATING FOX TRIGGER MASCOT (Bottom-Right Floating Dock)  */}
       {/* ========================================================= */}
-      <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+72px)] sm:bottom-8 right-3 sm:right-6 z-40 select-none">
+      <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+88px)] md:bottom-24 right-3 sm:right-6 z-30 select-none">
         {/* Playful Floating Speech Bubble */}
         <AnimatePresence>
           {!isOpen && (

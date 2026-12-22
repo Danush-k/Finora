@@ -572,7 +572,7 @@ export default function DebtLentPage() {
                       />
                     )}
                     <span className="relative z-10 drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">
-                      {s === "PARTIALLY_SETTLED" ? "Partial" : s.replace("_", " ")}
+                      {s === "PARTIALLY_SETTLED" ? "PARTIAL" : s.replace("_", " ")}
                     </span>
                   </button>
                 );
