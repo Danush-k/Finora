@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Calendar, Receipt, HandCoins, Settings } from "lucide-react";
 import { LiquidGlassTabBar, LiquidGlassTabItem } from "@/components/ui/liquid-glass-tab-bar";
+import { apiCache } from "@/lib/api-cache";
 
 const NAV_ROUTES = [
   { id: "overview", label: "Overview", href: "/", icon: <LayoutDashboard className="h-[20px] w-[20px]" strokeWidth={2.1} /> },
@@ -65,8 +66,9 @@ export default function NavigationDock() {
       window.dispatchEvent(new CustomEvent("finora-navigating", { detail: { id: target.id } }));
     }, SKELETON_AFTER_MS);
 
-    // 3. Navigate reliably right as the lens & skeleton settle
+    // 3. Flush cache & navigate reliably right as the lens & skeleton settle
     navTimerRef.current = setTimeout(() => {
+      apiCache.flushNow();
       window.location.assign(target.href);
     }, NAV_AFTER_MS);
   };

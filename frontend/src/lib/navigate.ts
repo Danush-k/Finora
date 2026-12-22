@@ -1,3 +1,5 @@
+import { apiCache } from "./api-cache";
+
 /**
  * Reliable navigation helper for Next.js static export on Firebase Hosting.
  * Shows the matching route skeleton immediately via "finora-navigating",
@@ -60,14 +62,17 @@ export function navigateTo(rawHref: string, options?: { immediate?: boolean; del
   if (navTimer) clearTimeout(navTimer);
 
   if (options?.immediate) {
+    apiCache.flushNow();
     window.dispatchEvent(new CustomEvent("finora-navigating", { detail: { id: skeletonId } }));
     window.location.assign(href);
     return;
   }
 
   const delay = options?.delayMs ?? 120;
+  apiCache.flushNow();
   window.dispatchEvent(new CustomEvent("finora-navigating", { detail: { id: skeletonId } }));
   navTimer = setTimeout(() => {
+    apiCache.flushNow();
     window.location.assign(href);
   }, delay);
 }

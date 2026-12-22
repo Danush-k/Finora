@@ -15,19 +15,51 @@ import {
   RepaymentInstallment,
   TransactionRequest,
 } from "@/types";
-import { apiCache } from "./api-cache";
+import { apiCache, CacheScope } from "./api-cache";
 import { firestoreService } from "./firestore-service";
 
-async function cached<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+
+function isPastMonth(year?: number, month?: number): boolean {
+  if (!year || !month) return false;
+  // Compute current IST month
+  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const curY = ist.getUTCFullYear();
+  const curM = ist.getUTCMonth() + 1;
+  return year < curY || (year === curY && month < curM);
+}
+
+function monthTtl(year?: number, month?: number): number {
+  return isPastMonth(year, month) ? 24 * HOUR : 10 * MIN;
+}
+
+/**
+ * True Stale-While-Revalidate (SWR) wrapper with in-flight deduplication:
+ *  - Fresh cache hit  → return immediately, 0 Firestore reads
+ *  - Stale cache hit  → return immediately (0ms UI), silently refresh in background
+ *  - Cold cache miss  → deduplicated fetch (concurrent callers share 1 request)
+ */
+async function cached<T>(
+  key: string,
+  fetcher: () => Promise<T>,
+  ttlMs: number = 10 * MIN
+): Promise<T> {
   const existing = apiCache.get<T>(key);
-  if (existing && apiCache.isFresh(key)) {
+  if (existing !== null && existing !== undefined) {
+    if (!apiCache.isFresh(key)) {
+      // Fire-and-forget background revalidation (never blocks navigation!)
+      apiCache.dedupe(key, fetcher, ttlMs).catch(() => {
+        // Keep stale value on transient network/quota errors
+      });
+    }
     return existing;
   }
-  const data = await fetcher();
-  if (data !== undefined && data !== null) {
-    apiCache.set(key, data);
-  }
-  return data;
+  return apiCache.dedupe(key, fetcher, ttlMs);
+}
+
+function invalidateScopes(...scopes: CacheScope[]) {
+  apiCache.invalidateScopes(...scopes);
 }
 
 function invalidateAll() {
@@ -35,6 +67,10 @@ function invalidateAll() {
 }
 
 export const api = {
+  // Cache utilities
+  clearCache: () => apiCache.invalidate(),
+  getCacheStats: () => apiCache.getStats(),
+
   // Synchronous cache access for Frame 1 stability
   getCachedDashboardSummary: (year?: number, month?: number) => {
     const params = new URLSearchParams();
@@ -69,22 +105,30 @@ export const api = {
   getCachedDebtLentSummary: () => apiCache.get<DebtLentSummary>("/debt-lent/summary"),
   getCachedGmailStatus: () => apiCache.get<GmailStatus>("/settings/gmail-status"),
 
-  // Dashboard (Cloud Firestore — instant local cache + 1-pass chart!)
+  // Dashboard (Cloud Firestore — SWR local cache + smart TTLs!)
   getDashboardSummary: (year?: number, month?: number) => {
     const params = new URLSearchParams();
     if (year) params.append("year", year.toString());
     if (month) params.append("month", month.toString());
     const query = params.toString() ? `?${params.toString()}` : "";
-    return cached(`/dashboard/summary${query}`, () => firestoreService.getDashboardSummary(year, month));
+    return cached(
+      `/dashboard/summary${query}`,
+      () => firestoreService.getDashboardSummary(year, month),
+      monthTtl(year, month)
+    );
   },
   getMonthlyChart: () =>
-    cached("/dashboard/monthly", () => firestoreService.getMonthlyChart()),
+    cached("/dashboard/monthly", () => firestoreService.getMonthlyChart(), 30 * MIN),
   getMonthlyCalendar: (year?: number, month?: number) => {
     const params = new URLSearchParams();
     if (year) params.append("year", year.toString());
     if (month) params.append("month", month.toString());
     const query = params.toString() ? `?${params.toString()}` : "";
-    return cached(`/dashboard/calendar${query}`, () => firestoreService.getMonthlyCalendar(year, month));
+    return cached(
+      `/dashboard/calendar${query}`,
+      () => firestoreService.getMonthlyCalendar(year, month),
+      monthTtl(year, month)
+    );
   },
 
   // Transactions
@@ -105,60 +149,60 @@ export const api = {
     if (params?.endDate) q.append("endDate", params.endDate);
     if (params?.page !== undefined) q.append("page", params.page.toString());
     if (params?.size !== undefined) q.append("size", params.size.toString());
-    return cached(`/transactions?${q.toString()}`, () => firestoreService.getTransactions(params));
+    return cached(`/transactions?${q.toString()}`, () => firestoreService.getTransactions(params), 10 * MIN);
   },
   getTransactionById: (id: string) =>
-    cached(`/transactions/${id}`, () => firestoreService.getTransactionById(id)),
+    cached(`/transactions/${id}`, () => firestoreService.getTransactionById(id), 6 * HOUR),
   createTransaction: async (data: TransactionRequest) => {
     const res = await firestoreService.createTransaction(data);
-    invalidateAll();
+    invalidateScopes("transactions", "dashboard", "chart", "calendar", "budget");
     return res;
   },
   updateTransaction: async (id: string, data: TransactionRequest) => {
     const res = await firestoreService.updateTransaction(id, data);
-    invalidateAll();
+    invalidateScopes("transactions", "dashboard", "chart", "calendar", "budget");
     return res;
   },
   deleteTransaction: async (id: string) => {
     await firestoreService.deleteTransaction(id);
-    invalidateAll();
+    invalidateScopes("transactions", "dashboard", "chart", "calendar", "budget");
   },
 
   // CSV Import (100% client-side)
   verifyCsv: (file: File) => firestoreService.verifyCsv(file),
   confirmCsvImport: async (transactions: CsvTransaction[]) => {
     const res = await firestoreService.confirmCsvImport(transactions);
-    invalidateAll();
+    invalidateScopes("transactions", "dashboard", "chart", "calendar", "budget");
     return res;
   },
   getCsvTemplateUrl: () => firestoreService.getCsvTemplateUrl(),
 
-  // Debt & Lent (Receivables & Payables)
+  // Debt & Lent (Receivables & Payables — scoped cache invalidation!)
   getDebtLentRecords: (type?: DebtLentType, status?: DebtLentStatus, search?: string) => {
     const params = new URLSearchParams();
     if (type) params.append("type", type);
     if (status) params.append("status", status);
     if (search) params.append("search", search);
     const q = params.toString() ? `?${params.toString()}` : "";
-    return cached(`/debt-lent${q}`, () => firestoreService.getDebtLentRecords(type, status, search));
+    return cached(`/debt-lent${q}`, () => firestoreService.getDebtLentRecords(type, status, search), 15 * MIN);
   },
   getDebtLentSummary: () =>
-    cached("/debt-lent/summary", () => firestoreService.getDebtLentSummary()),
+    cached("/debt-lent/summary", () => firestoreService.getDebtLentSummary(), 15 * MIN),
   getDebtLentById: (id: string) =>
-    cached(`/debt-lent/${id}`, () => firestoreService.getDebtLentById(id)),
+    cached(`/debt-lent/${id}`, () => firestoreService.getDebtLentById(id), 15 * MIN),
   createDebtLentRecord: async (data: DebtLentRequest) => {
     const res = await firestoreService.createDebtLentRecord(data);
-    invalidateAll();
+    invalidateScopes("debt-lent");
     return res;
   },
   updateDebtLentRecord: async (id: string, data: DebtLentRequest) => {
     const res = await firestoreService.updateDebtLentRecord(id, data);
-    invalidateAll();
+    invalidateScopes("debt-lent");
     return res;
   },
   deleteDebtLentRecord: async (id: string) => {
     await firestoreService.deleteDebtLentRecord(id);
-    invalidateAll();
+    invalidateScopes("debt-lent");
   },
   toggleInstallment: async (
     recordId: string,
@@ -173,12 +217,12 @@ export const api = {
     }
   ) => {
     const res = await firestoreService.toggleInstallment(recordId, installmentId, data);
-    invalidateAll();
+    invalidateScopes("debt-lent");
     return res;
   },
   deleteInstallment: async (recordId: string, installmentId: string) => {
     const res = await firestoreService.deleteInstallment(recordId, installmentId);
-    invalidateAll();
+    invalidateScopes("debt-lent");
     return res;
   },
   recordQuickRepayment: async (
@@ -189,20 +233,20 @@ export const api = {
     notes?: string
   ) => {
     const res = await firestoreService.recordQuickRepayment(recordId, amount, linkedTxnId, linkedTxnDesc, notes);
-    invalidateAll();
+    invalidateScopes("debt-lent");
     return res;
   },
   getDebtLentCandidates: (search?: string, limit?: number, transactionType?: string) =>
     firestoreService.getDebtLentCandidates(search, limit, transactionType),
   addInstallment: async (recordId: string, installment: Partial<RepaymentInstallment>) => {
     const res = await firestoreService.addInstallment(recordId, installment);
-    invalidateAll();
+    invalidateScopes("debt-lent");
     return res;
   },
 
-  // Gmail OAuth & Sync (counts from Firestore; OAuth/sync bridged to Render until Step B)
+  // Gmail OAuth & Sync
   getGmailStatus: () =>
-    cached("/settings/gmail-status", () => firestoreService.getGmailStatus()),
+    cached("/settings/gmail-status", () => firestoreService.getGmailStatus(), 15 * MIN),
   getGmailConnectUrl: () => firestoreService.getGmailConnectUrl(),
   triggerSync: async () => {
     const res = await firestoreService.triggerSync();
@@ -216,7 +260,7 @@ export const api = {
 
   // Merchant Rules & Aliases
   getMerchantRules: () =>
-    cached("/merchant-rules", () => firestoreService.getMerchantRules()),
+    cached("/merchant-rules", () => firestoreService.getMerchantRules(), 15 * MIN),
   saveMerchantRule: async (rule: {
     id?: string;
     rawMerchant: string;
@@ -226,21 +270,21 @@ export const api = {
     applyToExisting?: boolean;
   }): Promise<MerchantRule> => {
     const res = await firestoreService.saveMerchantRule(rule);
-    invalidateAll();
+    invalidateScopes("rules", "transactions", "dashboard", "calendar", "budget");
     return res;
   },
   deleteMerchantRule: async (id: string) => {
     await firestoreService.deleteMerchantRule(id);
-    invalidateAll();
+    invalidateScopes("rules");
   },
   applyMerchantRule: async (id: string) => {
     const res = await firestoreService.applyMerchantRule(id);
-    invalidateAll();
+    invalidateScopes("rules", "transactions", "dashboard", "calendar", "budget");
     return res;
   },
   applyAllMerchantRules: async () => {
     const res = await firestoreService.applyAllMerchantRules();
-    invalidateAll();
+    invalidateScopes("rules", "transactions", "dashboard", "calendar", "budget");
     return res;
   },
   previewMerchantCount: (merchant: string, matchType = "CONTAINS") =>
@@ -252,7 +296,11 @@ export const api = {
     if (year) params.append("year", year.toString());
     if (month) params.append("month", month.toString());
     const q = params.toString() ? `?${params.toString()}` : "";
-    return cached(`/budget/summary${q}`, () => firestoreService.getBudgetSummary(year, month));
+    return cached(
+      `/budget/summary${q}`,
+      () => firestoreService.getBudgetSummary(year, month),
+      monthTtl(year, month)
+    );
   },
   getCategoryBudgets: async (year?: number, month?: number): Promise<CategoryBudgetStatus[]> => {
     const res = await api.getBudgetSummary(year, month);
@@ -267,7 +315,7 @@ export const api = {
     applyToUpcoming?: boolean
   ) => {
     await firestoreService.saveCategoryBudget(category, limitType, limitValue, year, month, applyToUpcoming);
-    invalidateAll();
+    invalidateScopes("budget", "dashboard");
   },
   saveCategoryBudgetsBulk: async (
     data:
@@ -281,11 +329,11 @@ export const api = {
         }
   ) => {
     const res = await firestoreService.saveCategoryBudgetsBulk(data);
-    invalidateAll();
+    invalidateScopes("budget", "dashboard");
     return res;
   },
   deleteCategoryBudget: async (category: string) => {
     await firestoreService.deleteCategoryBudget(category);
-    invalidateAll();
+    invalidateScopes("budget", "dashboard");
   },
 };
