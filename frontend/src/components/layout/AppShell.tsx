@@ -80,6 +80,14 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   const shouldReduceMotion = useReducedMotion();
   const { isAuthenticated, isLocked, isLoading } = useAuth();
   const [navTargetId, setNavTargetId] = useState<string | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const syncViewport = () => setIsMobileViewport(window.innerWidth < 768);
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
 
   // Clear any sub-route skeleton state when route updates
   useEffect(() => {
@@ -197,11 +205,15 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     ? navTargetId === "overview"
     : route.pathname === "/";
 
-  // GPU-composited directional horizontal slide (native iOS feel, zero lag)
+  // GPU-composited directional horizontal slide (slightly slower & silkier on phone view)
   const slideOffset = useMemo(() => {
     if (shouldReduceMotion || route.direction === 0) return 0;
-    return route.direction > 0 ? 18 : -18;
-  }, [route.direction, shouldReduceMotion]);
+    const distance = isMobileViewport ? 26 : 18;
+    return route.direction > 0 ? distance : -distance;
+  }, [route.direction, shouldReduceMotion, isMobileViewport]);
+
+  const enterDuration = isMobileViewport ? 0.36 : 0.24;
+  const exitDuration = isMobileViewport ? 0.2 : 0.14;
 
   if (isLoading) {
     return null;
@@ -231,10 +243,10 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
           {navTargetId ? (
             <motion.div
               key={`skeleton-${navTargetId}`}
-              initial={{ opacity: 0.3 }}
+              initial={{ opacity: 0.25 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="w-full"
             >
               {renderRouteSkeleton(navTargetId)}
@@ -242,12 +254,12 @@ function AuthenticatedApp({ children }: { children: React.ReactNode }) {
           ) : route.coreTab ? (
             <motion.div
               key={`tab-${route.coreTab}`}
-              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0.25, x: slideOffset }}
-              animate={{ opacity: 1, x: 0, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0.15, x: slideOffset }}
+              animate={{ opacity: 1, x: 0, transition: { duration: enterDuration, ease: [0.22, 1, 0.36, 1] } }}
               exit={
                 shouldReduceMotion
                   ? { opacity: 1 }
-                  : { opacity: 0, x: slideOffset * -0.45, transition: { duration: 0.11, ease: [0.4, 0, 1, 1] } }
+                  : { opacity: 0, x: slideOffset * -0.4, transition: { duration: exitDuration, ease: [0.25, 0.1, 0.25, 1] } }
               }
               style={{ willChange: "transform, opacity" }}
               className="w-full"
